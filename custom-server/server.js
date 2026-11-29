@@ -47,7 +47,7 @@ function joinResult(socket, room, name) {
 io.on('connection', (socket) => {
   socket.on('room:create', (data = {}, reply = () => {}) => {
     if (playerRooms.has(socket.id)) leaveRoom(socket);
-    const room = { code: code(), name: String(data.roomName || 'SolovWar 自訂房間').slice(0, 32), password: passwordHash(data.password), maxPlayers: MAX_PLAYERS, hostId: socket.id, players: new Map() };
+    const room = { code: code(), name: String(data.roomName || 'SolovWar 自訂房間').slice(0, 32), password: passwordHash(data.password), maxPlayers: MAX_PLAYERS, hostId: socket.id, clearTriggered: false, players: new Map() };
     rooms.set(room.code, room); reply(joinResult(socket, room, data.name)); io.to(room.code).emit('room:state', snapshot(room));
   });
   socket.on('room:join', (data = {}, reply = () => {}) => {
@@ -67,6 +67,22 @@ io.on('connection', (socket) => {
     socket.to(room.code).emit('player:state', player);
   });
   socket.on('combat:shot', (event = {}) => { const room = rooms.get(playerRooms.get(socket.id)); if (room) socket.to(room.code).emit('combat:shot', { playerId: socket.id, weapon: String(event.weapon || '').slice(0, 24) }); });
+  socket.on('combat:hit', (event = {}) => {
+    const room = rooms.get(playerRooms.get(socket.id)); const attacker = room?.players.get(socket.id); const target = room?.players.get(String(event.targetId || ''));
+    if (!room || !attacker || !target || target.id === attacker.id || target.health <= 0 || room.clearTriggered) return;
+    const amount = Math.max(1, Math.min(100, Number(event.amount) || 0));
+    target.health = Math.max(0, target.health - amount);
+    io.to(room.code).emit('combat:damage', { targetId: target.id, attackerId: attacker.id, amount, head: Boolean(event.head) });
+    if (target.health <= 0) {
+      attacker.kills = Number(attacker.kills || 0) + 1;
+      io.to(attacker.id).emit('combat:kill', { killerId: attacker.id, targetId: target.id, kills: attacker.kills });
+      if (attacker.kills >= 10) {
+        room.clearTriggered = true;
+        for (const player of room.players.values()) if (player.id !== attacker.id) player.health = 0;
+        io.to(room.code).emit('combat:clear', { originId: attacker.id, kills: attacker.kills });
+      }
+    }
+  });
   socket.on('disconnect', () => leaveRoom(socket));
 });
 
