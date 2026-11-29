@@ -88,8 +88,11 @@ npx wrangler deploy
 | `POST /api/game/session/start` | 檢查封鎖狀態並記錄遊戲啟動（可為訪客） | 公開；登入時驗證 session；依 Discord ID 或訪客來源 IP 每分鐘最多 20 次開始／結束請求 |
 | `POST /api/game/session/end` | 依 session ID 記錄遊戲結束時間 | 公開；登入時只可結束自己的 session；受相同限流保護 |
 | `GET /api/admin/stats` | 取得後台統計 | 已授權後台管理員 |
+| `POST /api/admin/clear-sweep` | 對官方公開多人伺服器觸發清場；body 可用 `{ "serverId": "all" }` 或 `server-1`–`server-3` | 已授權後台管理員 |
 
 遊戲 session 由頁面進入時建立，離開頁面時以 `pagehide` 回報結束；瀏覽器強制關閉、斷線或中止請求可能使部分 session 沒有結束時間。來源 IP 僅供 Cloudflare 限流計數，不會寫入 D1；統計資料本身不包含 IP 位址。
+
+清場測試 API 由 Worker 先驗證 Discord 後台管理員，再以只存在於 Worker 的 `MULTIPLAYER_ADMIN_SIGNING_KEY` 產生短時效 RSA 簽章，呼叫 `MULTIPLAYER_SERVER_URL`。官方多人服務只內嵌公開金鑰，瀏覽器永遠拿不到私密簽章金鑰；自訂伺服器與 P2P 房間不受中央後台控制。
 
 
 ## 6. Discord bot 與遊戲共用 C 幣

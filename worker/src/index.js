@@ -7,6 +7,22 @@ function base64url(input) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+function base64Bytes(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+async function signAdminPayload(privateKeyBase64, payload) {
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    base64Bytes(privateKeyBase64),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return base64url(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(payload)));
+}
+
 import { getPlayerCoinBalance, getWidgetCoinBalance, awardPlayerWaveReward, handleBotCoinRequest } from "./coins.js";
 
 function fromBase64url(value) {
@@ -467,6 +483,53 @@ async function adminStats(request, env) {
   }
 }
 
+async function adminClearSweep(request, env) {
+  const access = await requireAdmin(request, env);
+  if (access.response) return access.response;
+  const { headers } = access;
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, headers);
+
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, headers); }
+  const serverId = body?.serverId === undefined ? "all" : body.serverId;
+  if (!(serverId === "all" || ["server-1", "server-2", "server-3"].includes(serverId))) {
+    return json({ error: "invalid_server_id" }, 400, headers);
+  }
+  const serverUrl = String(env.MULTIPLAYER_SERVER_URL || "").replace(/\/+$/, "");
+  if (!serverUrl || !env.MULTIPLAYER_ADMIN_SIGNING_KEY) {
+    return json({ error: "multiplayer_control_unavailable" }, 503, headers);
+  }
+
+  try {
+    const target = new URL("/admin/clear-sweep", `${serverUrl}/`);
+    const bodyText = JSON.stringify({ serverId });
+    const timestamp = String(Date.now());
+    const signature = await signAdminPayload(env.MULTIPLAYER_ADMIN_SIGNING_KEY, `${timestamp}\n${bodyText}`);
+    const response = await fetch(target, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-SolovWar-Admin-Timestamp": timestamp,
+        "X-SolovWar-Admin-Signature": signature
+      },
+      body: bodyText,
+      signal: AbortSignal.timeout(10000)
+    });
+    let data = {};
+    try { data = await response.json(); } catch { /* backend returned no JSON */ }
+    if (!response.ok) {
+      if (response.status === 429) return json({ error: "clear_sweep_rate_limited" }, 429, headers);
+      if (response.status === 404) return json({ error: "server_not_found" }, 404, headers);
+      console.error("Multiplayer clear sweep rejected", response.status, data?.error || "unknown");
+      return json({ error: "multiplayer_control_failed" }, 502, headers);
+    }
+    return json(data, 200, headers);
+  } catch (error) {
+    console.error("Multiplayer clear sweep request failed", error);
+    return json({ error: "multiplayer_control_failed" }, 502, headers);
+  }
+}
+
 async function sessionWriteRateLimit(request, env, headers, session) {
   const limiter = env.GAME_SESSION_LIMITER;
   if (!limiter || typeof limiter.limit !== "function") {
@@ -541,6 +604,7 @@ export default {
       if (url.pathname === "/api/admin/announcements" && ["GET", "POST"].includes(request.method)) return await adminAnnouncements(request, env);
       if (url.pathname === "/api/admin/players" && ["GET", "POST"].includes(request.method)) return await adminPlayers(request, env);
       if (url.pathname === "/api/admin/stats" && request.method === "GET") return await adminStats(request, env);
+      if (url.pathname === "/api/admin/clear-sweep" && request.method === "POST") return await adminClearSweep(request, env);
       if (url.pathname === "/api/player/status" && request.method === "GET") return await playerStatus(request, env);
       if (url.pathname === "/api/player/coins" && request.method === "GET") {
         return await getPlayerCoinBalance(request, env, sessionFromRequest, corsHeaders);

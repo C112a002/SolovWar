@@ -10,6 +10,10 @@
   const banForm = document.querySelector("#ban-form");
   const banList = document.querySelector("#ban-list");
   const statsGrid = document.querySelector("#stats-grid");
+  const clearSweepForm = document.querySelector("#clear-sweep-form");
+  const clearSweepButton = document.querySelector("#clear-sweep-button");
+  const clearSweepServer = document.querySelector("#clear-sweep-server");
+  const clearSweepStatus = document.querySelector("#clear-sweep-status");
   let requestVersion = 0;
   let activeOwnerId = "";
 
@@ -27,7 +31,12 @@
       invalid_announcement: "請輸入標題與內容；標題最多 100 字，內容最多 4,000 字。",
       invalid_announcement_id: "公告資料格式錯誤，請重新載入後再試。",
       invalid_ban_reason: "封鎖原因最多 500 字元。",
-      admin_database_unavailable: "後台資料庫暫時無法連線，請稍後再試。"
+      admin_database_unavailable: "後台資料庫暫時無法連線，請稍後再試。",
+      multiplayer_control_unavailable: "多人伺服器管理功能尚未設定，請檢查後端 secret。",
+      multiplayer_control_failed: "官方多人伺服器暫時無法接受清場指令，請稍後再試。",
+      clear_sweep_rate_limited: "清場指令剛剛已觸發，請稍候再試。",
+      server_not_found: "找不到指定的官方公開伺服器。",
+      no_online_players: "選定範圍目前沒有在線玩家。"
     };
     return messages[code] || "操作失敗，請稍後再試。";
   }
@@ -353,6 +362,30 @@
     }
   }
 
+  async function triggerClearSweep() {
+    if (!window.confirm("確定要立即觸發清場嗎？目前選定官方伺服器的玩家都會被帶入清場流程。")) return;
+    const serverId = clearSweepServer.value;
+    clearSweepButton.disabled = true;
+    clearSweepStatus.textContent = "正在傳送清場指令…";
+    try {
+      const { response, data } = await request("/api/admin/clear-sweep", {
+        method: "POST",
+        body: { serverId }
+      });
+      if (!response.ok) throw new Error(data.error || "request_failed");
+      if (!data.triggered || !data.totalPlayersCleared) {
+        clearSweepStatus.textContent = "指令已送達，但選定範圍目前沒有在線玩家。";
+        return;
+      }
+      const scope = serverId === "all" ? "全部官方公開伺服器" : `公開伺服器 ${serverId.replace("server-", "")}`;
+      clearSweepStatus.textContent = `${scope}已觸發清場，已通知 ${data.totalPlayersCleared} 名在線玩家。`;
+    } catch (error) {
+      clearSweepStatus.textContent = explainError(error.message);
+    } finally {
+      clearSweepButton.disabled = false;
+    }
+  }
+
   function activateTab(name) {
     document.querySelectorAll("[data-admin-tab]").forEach(button => {
       const selected = button.dataset.adminTab === name;
@@ -411,6 +444,11 @@
       return;
     }
     mutateBan("ban", id, reason);
+  });
+
+  clearSweepForm.addEventListener("submit", event => {
+    event.preventDefault();
+    triggerClearSweep();
   });
 
   document.querySelectorAll("[data-admin-tab]").forEach(button => {

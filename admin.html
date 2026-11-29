@@ -37,6 +37,7 @@
         <button type="button" role="tab" id="tab-announcements" aria-controls="panel-announcements" aria-selected="false" data-admin-tab="announcements">公告管理</button>
         <button type="button" role="tab" id="tab-players" aria-controls="panel-players" aria-selected="false" data-admin-tab="players">玩家管理</button>
         <button type="button" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="false" data-admin-tab="stats">遊戲統計</button>
+        <button type="button" role="tab" id="tab-clear-sweep" aria-controls="panel-clear-sweep" aria-selected="false" data-admin-tab="clear-sweep">清場測試</button>
       </nav>
       <div class="admin-toolbar"><span>變更會即時儲存至共用資料庫。</span><button class="secondary-button" type="button" id="refresh-all">重新載入資料</button></div>
 
@@ -97,6 +98,25 @@
         <p class="panel-intro">統計自此功能上線後累積；已登入玩家以 Discord ID 去重，未登入遊玩也會計入啟動次數。</p>
         <p class="panel-status" id="stats-status" role="status" aria-live="polite"></p>
         <div class="stats-grid" id="stats-grid" aria-live="polite"></div>
+      </section>
+
+      <section class="admin-panel" id="panel-clear-sweep" role="tabpanel" aria-labelledby="tab-clear-sweep" data-admin-panel="clear-sweep" hidden>
+        <h2>清場測試</h2>
+        <p class="panel-intro">直接對官方公開多人伺服器觸發遊戲內清場動畫與清場流程。這是破壞性測試操作，會讓目前選定伺服器的玩家全部進入清場流程。</p>
+        <form class="feature-form clear-sweep-form" id="clear-sweep-form">
+          <label for="clear-sweep-server">觸發範圍</label>
+          <select id="clear-sweep-server">
+            <option value="all">全部官方公開伺服器</option>
+            <option value="server-1">公開伺服器 01</option>
+            <option value="server-2">公開伺服器 02</option>
+            <option value="server-3">公開伺服器 03</option>
+          </select>
+          <div class="form-actions">
+            <button class="danger-button" type="submit" id="clear-sweep-button">直接觸發清場</button>
+          </div>
+        </form>
+        <p class="panel-status" id="clear-sweep-status" role="status" aria-live="polite"></p>
+        <p class="admin-footnote">自訂伺服器與 P2P 房間不受此中央後台按鈕控制；它只管理官方三個公開伺服器。</p>
       </section>
     </section>
   </main>
