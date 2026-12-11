@@ -57,3 +57,11 @@
 ## 設定面板的主選單按鈕（2026-12-11）
 
 - [x] **設定開啟時隱藏主選單按鈕**：原因為設定面板 `#settings` 的 `z-index: 20`，低於主選單按鈕 `.game-menu-button` 的 `z-index: 31`，且 `openSet()` 只加了 `body.setopen`，沒有隱藏該按鈕；既有的 `body.setopen #gear`／`#nightVisionToggle` 隱藏規則也漏了它。已在 `SolovWar/css/style.css` 沿用同一寫法新增 `body.setopen .game-menu-button, body.setopen .admin-clear-sweep-button { display: none }`，關閉設定（`closeSet()` 移除 `setopen`）後按鈕會恢復；多人模式的 `hidden` 狀態不受影響。已重新打包 `SolovWar-textures-updated.zip`，zip 內僅 `css/style.css` 有變動並通過完整性檢查。
+
+## 天空渲染：雙層雲與雲遮太陽（2026-12-11）
+
+- [x] **雙層雲**：天空 shader 新增高空卷雲層（`cloudFieldHigh`，只有 broad + broken 兩個倍頻，薄、細、帶狀），中低層積雲沿用原本四倍頻 `cloudField`；低層漂移 0.001265/秒（沿用原本漂移量），高層 0.0029/秒約 2.3 倍快，兩層用不同 UV 縮放與高度淡出。
+- [x] **雲底／太陽方向對比加強**：`cloudLight` 範圍從 0.48~1.0 拉大到 0.38~1.0，雲暗部底色從 0.37 降到 0.30，薄邊乘 0.80~1.0，再乘 `0.72+0.28*sunSide` 做方向性遮光；迎陽面仍亮，背陽面與雲底明顯變暗，近太陽的亮邊從 0.35 提高到 0.42 保留銀邊。
+- [x] **雲遮太陽壓暗主光**：shader 原本只降 `sunColor`（`1.0-cloudCover*0.65`）。新增 CPU 版雲場（與 shader 同一組 hash／noise 常數）算太陽方向的雙層雲量 `cloudCoverAtSun()`，`animateLamps` 每幀平滑後同步降低 `concreteKey` 強度，滿遮時最多降 55%（降到 45%），夜間不壓暗；`updateAtmosphere` 只重算無雲基準強度。已用 Node 抽取實際程式碼測試：1 小時模擬中太陽方向雲量在 0~1 之間變化，夜間為 0。
+- [x] **風向一致**：`config.js` 新增全場唯一風向 `WIND_TRAVEL`（雲目視往西北偏西走，沿用原本雲漂移的方向）與 `WIND_FROM`（上風處，東南偏東）；天空 shader 用 uniform `windTravel` 驅動兩層雲漂移，風聲音效在 `audio.js` 用 `StereoPanner` 把聲源放在上風處，並以與 `snd()` 定位音效同一條公式按玩家 yaw 每幀更新聲像，轉身時風聲會跟著換邊；無 StereoPanner 的瀏覽器退回原本不分左右的接法。Path Tracer 環境貼圖的低解析雲仍維持原本的軟漂移，未改。
+- [ ] GitHub Pages 部署完成後，實際進遊戲看雙層雲、雲底明暗與雲遮太陽時場景變暗的效果，並確認風聲方向感。
