@@ -53,3 +53,7 @@
 - [x] **小幅尺寸調整**：增加 90%–110%、每次 5% 的觸控按鈕縮放控制；按鈕位置以螢幕比例保存，旋轉或縮放時自動限制在畫面內。
 - [x] **設定保存與安全操作**：沿用本機 `solovwar-settings` 保存位置與尺寸；編輯時暫停遊戲操作，完成或按 Esc 返回設定；還原設定會一併重設新項目。
 - [x] **自動化驗證**：Chromium 觸控模擬器以 390×844 直向測試按鈕拖曳、尺寸 110%、位置保存與重設；844×390 橫向檢查按鈕仍在畫面內；page error 為 0。尚未在實體手機測試手感。
+
+## 設定面板的主選單按鈕（2026-12-11）
+
+- [x] **設定開啟時隱藏主選單按鈕**：原因為設定面板 `#settings` 的 `z-index: 20`，低於主選單按鈕 `.game-menu-button` 的 `z-index: 31`，且 `openSet()` 只加了 `body.setopen`，沒有隱藏該按鈕；既有的 `body.setopen #gear`／`#nightVisionToggle` 隱藏規則也漏了它。已在 `SolovWar/css/style.css` 沿用同一寫法新增 `body.setopen .game-menu-button, body.setopen .admin-clear-sweep-button { display: none }`，關閉設定（`closeSet()` 移除 `setopen`）後按鈕會恢復；多人模式的 `hidden` 狀態不受影響。已重新打包 `SolovWar-textures-updated.zip`，zip 內僅 `css/style.css` 有變動並通過完整性檢查。
