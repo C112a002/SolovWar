@@ -71,3 +71,8 @@
 - [x] **線性霧改 FogExp2**：`SolovWar/js/scene.js` 的 `scene.fog` 由 `THREE.Fog(0xc8c4b8, 10, 42)` 改為 `THREE.FogExp2(0xc8c4b8, 0.032)`；密度按舊線性霧中點對齊（26 公尺處都是約 50%，20 公尺 34% 對舊 31%、30 公尺 60% 對舊 63%），近處略有薄霧、遠處不會完全死白。`updateAtmosphere` 的 `scene.fog.color` 日夜調色不變，程式裡沒有其他 `fog.near`／`fog.far` 引用。
 - [x] **主選單畫質選項與遊戲內同步**：主選單 `index.html` 的畫質下拉原本只有省電／平衡／細緻三個，遊戲內 `game/index.html` 的 `#quality` 有六個（另有高級／超高／終極），共用同一份 `localStorage["solovwar-settings"]`，所以遊戲內選了高級以上再回主選單會顯示不出來。已補上高級／超高／終極三個選項，文字與遊戲內完全相同；`menu.js` 新增 `QUALITY_OPTIONS` 六值清單，讀檔時未知畫質值回平衡、觸控裝置的終極降為超高，開啟設定與改選時也比照遊戲內 `ui.js` 停用終極選項並防呆，終極標籤在觸控裝置顯示「終極（僅電腦版）」。已用程式比對確認主選單與遊戲內六個選項的值與文字完全一致，`menu.js` 與 `scene.js` 語法檢查通過，zip 內僅 `js/scene.js` 有變動。
 - [ ] GitHub Pages 部署完成後，在主選單設定確認畫質有六個選項、在遊戲內選高級／超高後回主選單仍正確顯示，並進遊戲確認霧感沒有異常。
+
+## 自訂按鈕時隱藏暫停畫面（2026-12-11）
+
+- [x] **自訂按鈕位置時不顯示「繼續戰鬥」**：原因為開設定時 `openSet()` 會 `setActive(false)` 並顯示暫停畫面 `#overlay`（中間的「繼續戰鬥」按鈕），設定面板 `#settings`（z-index 20）蓋得住它；但點設定裡的「調整按鈕位置」後，`body.touch-layout-edit` 會把 `#settings` 藏起來、只顯示編輯器，`#overlay` 卻還在螢幕中間且可以點到，誤觸會在編輯中途把遊戲恢復、狀態錯亂。已在 `css/style.css` 沿用同一寫法新增 `body.touch-layout-edit #overlay { display: none !important }`（`!important` 蓋過 `setActive(false)` 寫的 inline `display: flex`，結束編輯拿掉 class 後暫停畫面會恢復）；另在 `player.js` 的 `#start` 點擊處理加一道防線，編輯中點到也直接忽略。zip 內僅 `css/style.css` 與 `js/player.js` 有變動，`player.js` 語法檢查通過。
+- [ ] GitHub Pages 部署完成後，實際進設定點「調整按鈕位置」，確認螢幕中間沒有「繼續戰鬥」按鈕，結束編輯後暫停畫面與設定都正常回來。
