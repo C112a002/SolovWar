@@ -40,10 +40,11 @@
     blood: true, showTouchControls: touchDevice, best: 0, bind: { ...DEFAULT_BIND }
   };
   /* 畫質選項必須與遊戲內設定（game/index.html 的 #quality 與 js/config.js 的
-     QUALITY_PROFILES）同步，都是 low / medium / high / advanced / ultra / ultimate
-     六個；主選單以前只有前三個，遊戲內選了高級以上再回主選單會顯示不出來。
-     終極只限電腦版，與遊戲內 ui.js 的 canUseUltimateQuality 規則相同。 */
-  const QUALITY_OPTIONS = ["low", "medium", "high", "advanced", "ultra", "ultimate"];
+     QUALITY_PROFILES）同步，都是 low / lowest / medium / high / advanced / ultra / ultimate
+     七個；主選單以前只有前三個，遊戲內選了高級以上再回主選單會顯示不出來。
+     終極只限電腦版，與遊戲內 ui.js 的 canUseUltimateQuality 規則相同。
+     最低只用舊匕首模型，其他畫質一律用新匕首模型（見 js/loader.js 與 js/combat.js）。 */
+  const QUALITY_OPTIONS = ["low", "lowest", "medium", "high", "advanced", "ultra", "ultimate"];
   let noticeTimer;
   let capturing = null;
   let coinRequestId = 0;
