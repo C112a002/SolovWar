@@ -76,3 +76,8 @@
 
 - [x] **自訂按鈕位置時不顯示「繼續戰鬥」**：原因為開設定時 `openSet()` 會 `setActive(false)` 並顯示暫停畫面 `#overlay`（中間的「繼續戰鬥」按鈕），設定面板 `#settings`（z-index 20）蓋得住它；但點設定裡的「調整按鈕位置」後，`body.touch-layout-edit` 會把 `#settings` 藏起來、只顯示編輯器，`#overlay` 卻還在螢幕中間且可以點到，誤觸會在編輯中途把遊戲恢復、狀態錯亂。已在 `css/style.css` 沿用同一寫法新增 `body.touch-layout-edit #overlay { display: none !important }`（`!important` 蓋過 `setActive(false)` 寫的 inline `display: flex`，結束編輯拿掉 class 後暫停畫面會恢復）；另在 `player.js` 的 `#start` 點擊處理加一道防線，編輯中點到也直接忽略。zip 內僅 `css/style.css` 與 `js/player.js` 有變動，`player.js` 語法檢查通過。
 - [ ] GitHub Pages 部署完成後，實際進設定點「調整按鈕位置」，確認螢幕中間沒有「繼續戰鬥」按鈕，結束編輯後暫停畫面與設定都正常回來。
+
+## 塑膠管套用刮痕材質（2026-12-11）
+
+- [x] **牆邊工業塑膠管換材質**：截圖裡從天花板垂下來的深灰色細管是 `js/scene.js` 的 `map-detail-industrial-pipes`（`CylinderGeometry` 半徑 .055，垂直立管＋沿牆短橫管共用同一個 `InstancedMesh`），原本只有素色 `0x62666a`。已把使用者提供的灰色刮痕圖轉成 512×512（方便重複平鋪與 mipmap）存為 `assets/textures/plastic_pipe.jpg`（平均色 `#5e5d62`，與舊素色相近，整體色調不變，只多了刮痕），管子材質改為 `map` 貼圖、粗糙度 .6、金屬度 .05（塑膠感），`repeat (2, 5)` 讓刮痕在管徑約 0.35 公尺的圓周與數公尺管長上不會被拉成一條條長紋。貼圖以 `TextureLoader` 非同步載入（與玻璃貼圖備援相同寫法），載入失敗也不會卡住遊戲。zip 內僅 `js/scene.js` 有變動並新增該貼圖檔，`scene.js` 語法檢查通過。
+- [ ] GitHub Pages 部署完成後，實際進遊戲看牆邊塑膠管，確認刮痕有貼上去、色調沒有變太亮或太暗，橫管與立管都正常。
