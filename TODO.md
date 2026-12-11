@@ -65,3 +65,9 @@
 - [x] **雲遮太陽壓暗主光**：shader 原本只降 `sunColor`（`1.0-cloudCover*0.65`）。新增 CPU 版雲場（與 shader 同一組 hash／noise 常數）算太陽方向的雙層雲量 `cloudCoverAtSun()`，`animateLamps` 每幀平滑後同步降低 `concreteKey` 強度，滿遮時最多降 55%（降到 45%），夜間不壓暗；`updateAtmosphere` 只重算無雲基準強度。已用 Node 抽取實際程式碼測試：1 小時模擬中太陽方向雲量在 0~1 之間變化，夜間為 0。
 - [x] **風向一致**：`config.js` 新增全場唯一風向 `WIND_TRAVEL`（雲目視往西北偏西走，沿用原本雲漂移的方向）與 `WIND_FROM`（上風處，東南偏東）；天空 shader 用 uniform `windTravel` 驅動兩層雲漂移，風聲音效在 `audio.js` 用 `StereoPanner` 把聲源放在上風處，並以與 `snd()` 定位音效同一條公式按玩家 yaw 每幀更新聲像，轉身時風聲會跟著換邊；無 StereoPanner 的瀏覽器退回原本不分左右的接法。Path Tracer 環境貼圖的低解析雲仍維持原本的軟漂移，未改。
 - [ ] GitHub Pages 部署完成後，實際進遊戲看雙層雲、雲底明暗與雲遮太陽時場景變暗的效果，並確認風聲方向感。
+
+## 指數霧與主選單畫質選項同步（2026-12-11）
+
+- [x] **線性霧改 FogExp2**：`SolovWar/js/scene.js` 的 `scene.fog` 由 `THREE.Fog(0xc8c4b8, 10, 42)` 改為 `THREE.FogExp2(0xc8c4b8, 0.032)`；密度按舊線性霧中點對齊（26 公尺處都是約 50%，20 公尺 34% 對舊 31%、30 公尺 60% 對舊 63%），近處略有薄霧、遠處不會完全死白。`updateAtmosphere` 的 `scene.fog.color` 日夜調色不變，程式裡沒有其他 `fog.near`／`fog.far` 引用。
+- [x] **主選單畫質選項與遊戲內同步**：主選單 `index.html` 的畫質下拉原本只有省電／平衡／細緻三個，遊戲內 `game/index.html` 的 `#quality` 有六個（另有高級／超高／終極），共用同一份 `localStorage["solovwar-settings"]`，所以遊戲內選了高級以上再回主選單會顯示不出來。已補上高級／超高／終極三個選項，文字與遊戲內完全相同；`menu.js` 新增 `QUALITY_OPTIONS` 六值清單，讀檔時未知畫質值回平衡、觸控裝置的終極降為超高，開啟設定與改選時也比照遊戲內 `ui.js` 停用終極選項並防呆，終極標籤在觸控裝置顯示「終極（僅電腦版）」。已用程式比對確認主選單與遊戲內六個選項的值與文字完全一致，`menu.js` 與 `scene.js` 語法檢查通過，zip 內僅 `js/scene.js` 有變動。
+- [ ] GitHub Pages 部署完成後，在主選單設定確認畫質有六個選項、在遊戲內選高級／超高後回主選單仍正確顯示，並進遊戲確認霧感沒有異常。

@@ -39,6 +39,11 @@
     vol: .7, diff: 1, showPos: false, gyro: false, kf: true, chat: true,
     blood: true, showTouchControls: touchDevice, best: 0, bind: { ...DEFAULT_BIND }
   };
+  /* 畫質選項必須與遊戲內設定（game/index.html 的 #quality 與 js/config.js 的
+     QUALITY_PROFILES）同步，都是 low / medium / high / advanced / ultra / ultimate
+     六個；主選單以前只有前三個，遊戲內選了高級以上再回主選單會顯示不出來。
+     終極只限電腦版，與遊戲內 ui.js 的 canUseUltimateQuality 規則相同。 */
+  const QUALITY_OPTIONS = ["low", "medium", "high", "advanced", "ultra", "ultimate"];
   let noticeTimer;
   let capturing = null;
   let coinRequestId = 0;
@@ -49,6 +54,10 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
       const prefs = { ...DEFAULTS, ...(saved && typeof saved === "object" ? saved : {}), bind: { ...DEFAULT_BIND, ...(saved?.bind || {}) } };
       prefs.gyroSens = typeof saved?.gyroSens === "number" && Number.isFinite(saved.gyroSens) ? Math.min(3, Math.max(.25, saved.gyroSens)) : DEFAULTS.gyroSens;
+      /* 畫質只接受遊戲內也有的六個值，舊存檔或手改的值一律回平衡；
+         觸控裝置的「終極」降為「超高」，與遊戲內規則相同，避免選單顯示空白。 */
+      if (!QUALITY_OPTIONS.includes(prefs.quality)) prefs.quality = "medium";
+      if (prefs.quality === "ultimate" && touchDevice) prefs.quality = "ultra";
       return prefs;
     } catch {
       return { ...DEFAULTS, bind: { ...DEFAULT_BIND } };
@@ -258,6 +267,14 @@
   }
 
   function renderSettings() {
+    /* 終極只限電腦版：觸控裝置停用該選項並改標籤，遊戲內選了終極再回主選單時改顯示超高。 */
+    const qualityControl = document.querySelector('[data-setting="quality"]');
+    const ultimateOption = qualityControl?.querySelector('option[value="ultimate"]');
+    if (ultimateOption) {
+      ultimateOption.disabled = touchDevice;
+      ultimateOption.textContent = touchDevice ? "終極（僅電腦版）" : "終極";
+    }
+    if (prefs.quality === "ultimate" && touchDevice) prefs.quality = "ultra";
     document.querySelectorAll("[data-setting]").forEach(control => {
       const key = control.dataset.setting;
       if (control.type === "checkbox") control.checked = Boolean(prefs[key]);
@@ -320,6 +337,11 @@
       const output = document.querySelector(`[data-value="${key}"]`);
       if (output) output.value = key === "fov" ? `${number}°` : `${number}%`;
     } else value = key === "diff" ? Number(control.value) : control.value;
+    /* 觸控裝置選了「終極」時改存「超高」，與遊戲內 ui.js 的防呆規則相同。 */
+    if (key === "quality" && value === "ultimate" && touchDevice) {
+      value = "ultra";
+      control.value = "ultra";
+    }
     prefs[key] = value;
     saveSettings();
   }
