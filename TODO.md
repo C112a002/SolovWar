@@ -175,3 +175,9 @@
 - [x] **靶場門套用使用者提供的金屬門紋理**：圖片 887×1774（比例 1:2）縮為 512×1024 JPEG 新增 assets/models/range/textures/metal_door.jpg；loader 靶場模式必要階段載入（失敗不擋遊戲，退回木紋門）。scene.js 雙扇門每扇套完整紋理（門扇 1×2.02 與圖片比例吻合，不拉伸），右扇鏡像讓雙扇對稱，材質改金屬（roughness .52、metalness .68、envMapIntensity .85）。正面預覽確認雙扇對稱、X 斜撐與螺栓完整。
 - 版本號推到 range-door-metal-1（三處：index.html、runtime、loader.js）。zip 內四個檔案有變動（loader.js、scene.js、webgpu-pathtracer-runtime.js、index.html），新增 metal_door.jpg，共 132 個檔案。scene.js、loader.js 語法檢查通過。
 - [ ] 手機驗證：進靶場看雙扇金屬門紋理是否完整、對稱、亮度合適。
+
+## C 幣餘額只在主選單顯示（2026-12-13）
+
+- [x] **遊戲內不再顯示 C 幣餘額**：主選單原本已有 C 幣餘額面板（根目錄 index.html coin-balance + menu.js），維持不變。遊戲內移除 #coinWalletHud 元素與對應 CSS；coins.js 改為顯示元素不存在時略過 setState 與定期餘額讀取，但保留每波獎勵 awardWave（main.js 波次完成時呼叫），獎勵邏輯不受影響。coins.js 版本推到 coin-menu-only-1 避免手機快取舊檔。Node 模擬驗證：無 HUD 時 awardWave 正常送出 reward-wave 請求、且不發餘額讀取請求。
+- 版本號推到 coin-menu-only-1（三處：index.html、runtime、loader.js）。zip 內五個檔案有變動（style.css、loader.js、webgpu-pathtracer-runtime.js、coins.js、index.html），共 132 個檔案。coins.js 語法檢查通過。
+- [ ] 手機驗證：主選單看得到 C 幣餘額；進遊戲後左上不再出現 C 幣餘額框。
