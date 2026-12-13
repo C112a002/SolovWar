@@ -181,3 +181,9 @@
 - [x] **遊戲內不再顯示 C 幣餘額**：主選單原本已有 C 幣餘額面板（根目錄 index.html coin-balance + menu.js），維持不變。遊戲內移除 #coinWalletHud 元素與對應 CSS；coins.js 改為顯示元素不存在時略過 setState 與定期餘額讀取，但保留每波獎勵 awardWave（main.js 波次完成時呼叫），獎勵邏輯不受影響。coins.js 版本推到 coin-menu-only-1 避免手機快取舊檔。Node 模擬驗證：無 HUD 時 awardWave 正常送出 reward-wave 請求、且不發餘額讀取請求。
 - 版本號推到 coin-menu-only-1（三處：index.html、runtime、loader.js）。zip 內五個檔案有變動（style.css、loader.js、webgpu-pathtracer-runtime.js、coins.js、index.html），共 132 個檔案。coins.js 語法檢查通過。
 - [ ] 手機驗證：主選單看得到 C 幣餘額；進遊戲後左上不再出現 C 幣餘額框。
+
+## 死亡攝像頭破裂無信號特效（2026-12-13）
+
+- [x] **玩家死亡時攝像頭鏡頭破裂、錯誤無信號特效**：新增 js/deathcam.js 全螢幕覆蓋層（z-index 9，結算卡片浮在其上）：死亡瞬間撞擊閃光 + 隨機撞擊點放射狀裂紋、同心碎裂弧、分支裂紋與碎玻璃亮斑（每次死亡圖案不同）；1.4 秒內訊號衰減——雪花噪點加重、水平撕裂條、滾動暗帶、畫面漸黑；之後維持無信號，顯示 NO SIGNAL／訊號中斷 · SIGNAL LOST／ERR_CAM_0xDEAD · 鏡頭損壞（RGB 分離陰影、偶爾閃爍）。音效：玻璃碎裂聲 + 新增 camstatic 靜電噪聲與提示音。die() 觸發 show()，setActive(true)（再戰／繼續）hide()。尊重 prefers-reduced-motion：不閃光不撕裂，只顯示裂紋、淡雪花與文字。預覽圖確認裂紋與文字效果。
+- 版本號推到 death-cam-1（三處：index.html、runtime、loader.js）。zip 內七個檔案有變動（style.css、audio.js、combat.js、loader.js、player.js、webgpu-pathtracer-runtime.js、index.html），新增 deathcam.js，共 133 個檔案。deathcam.js、combat.js、player.js、audio.js 語法檢查通過。
+- [ ] 手機驗證：死亡時裂紋、雪花、NO SIGNAL 是否出現；按再戰一次後特效消失、畫面恢復。
