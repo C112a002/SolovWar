@@ -187,3 +187,4 @@
 - [x] **玩家死亡時攝像頭鏡頭破裂、錯誤無信號特效**：新增 js/deathcam.js 全螢幕覆蓋層（z-index 9，結算卡片浮在其上）：死亡瞬間撞擊閃光 + 隨機撞擊點放射狀裂紋、同心碎裂弧、分支裂紋與碎玻璃亮斑（每次死亡圖案不同）；1.4 秒內訊號衰減——雪花噪點加重、水平撕裂條、滾動暗帶、畫面漸黑；之後維持無信號，顯示 NO SIGNAL／訊號中斷 · SIGNAL LOST／ERR_CAM_0xDEAD · 鏡頭損壞（RGB 分離陰影、偶爾閃爍）。音效：玻璃碎裂聲 + 新增 camstatic 靜電噪聲與提示音。die() 觸發 show()，setActive(true)（再戰／繼續）hide()。尊重 prefers-reduced-motion：不閃光不撕裂，只顯示裂紋、淡雪花與文字。預覽圖確認裂紋與文字效果。
 - 版本號推到 death-cam-1（三處：index.html、runtime、loader.js）。zip 內七個檔案有變動（style.css、audio.js、combat.js、loader.js、player.js、webgpu-pathtracer-runtime.js、index.html），新增 deathcam.js，共 133 個檔案。deathcam.js、combat.js、player.js、audio.js 語法檢查通過。
 - [ ] 手機驗證：死亡時裂紋、雪花、NO SIGNAL 是否出現；按再戰一次後特效消失、畫面恢復。
+- [x] NO SIGNAL 文字移到畫面上方（top 15%），避免被死亡結算卡遮住（線上實測發現）。版本號推到 death-cam-2。
