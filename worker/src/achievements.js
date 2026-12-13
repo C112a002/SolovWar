@@ -16,7 +16,8 @@ export const ACHIEVEMENTS = [
   { id: "games_5", name: "常客", desc: "遊玩 5 局", metric: "games_played", threshold: 5 },
   { id: "games_25", name: "老兵", desc: "遊玩 25 局", metric: "games_played", threshold: 25 },
   { id: "coins_100", name: "小有積蓄", desc: "波次獎勵累計獲得 100 C 幣", metric: "coins_earned", threshold: 100 },
-  { id: "coins_500", name: "富甲一方", desc: "波次獎勵累計獲得 500 C 幣", metric: "coins_earned", threshold: 500 }
+  { id: "coins_500", name: "富甲一方", desc: "波次獎勵累計獲得 500 C 幣", metric: "coins_earned", threshold: 500 },
+  { id: "night_hawk", name: "夜鷹", desc: "使用戰術匕首連續一擊擊敗 10 名敵人，中途不受任何傷害", metric: "best_knife_streak", threshold: 10 }
 ];
 
 const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -32,7 +33,7 @@ function json(data, status = 200, headers = {}) {
 
 async function readStats(env, discordId) {
   const row = await env.ADMIN_DB.prepare(
-    "SELECT display_name, avatar, best_waves_cleared, total_kills, total_waves_cleared, games_played FROM player_stats WHERE discord_id = ?"
+    "SELECT display_name, avatar, best_waves_cleared, total_kills, total_waves_cleared, games_played, best_knife_streak FROM player_stats WHERE discord_id = ?"
   ).bind(discordId).first();
   const coins = await env.ADMIN_DB.prepare(
     "SELECT COALESCE(SUM(amount), 0) AS earned FROM game_coin_rewards WHERE discord_id = ?"
@@ -44,6 +45,7 @@ async function readStats(env, discordId) {
     total_kills: Number(row?.total_kills || 0),
     total_waves_cleared: Number(row?.total_waves_cleared || 0),
     games_played: Number(row?.games_played || 0),
+    best_knife_streak: Number(row?.best_knife_streak || 0),
     coins_earned: Number(coins?.earned || 0)
   };
 }
@@ -77,9 +79,11 @@ export async function reportPlayerProgress(request, env, sessionFromRequest, cor
   const sessionId = body?.sessionId;
   const wavesCleared = body?.wavesCleared;
   const kills = body?.kills;
+  const knifeStreak = body?.knifeStreak ?? 0;
   if (typeof sessionId !== "string" || !SESSION_ID_RE.test(sessionId)
     || !Number.isSafeInteger(wavesCleared) || wavesCleared < 0 || wavesCleared > 10000
-    || !Number.isSafeInteger(kills) || kills < 0 || kills > 100000000) {
+    || !Number.isSafeInteger(kills) || kills < 0 || kills > 100000000
+    || !Number.isSafeInteger(knifeStreak) || knifeStreak < 0 || knifeStreak > 10000) {
     return json({ error: "invalid_progress" }, 400, headers);
   }
   try {
@@ -94,7 +98,8 @@ export async function reportPlayerProgress(request, env, sessionFromRequest, cor
     if (heartbeatAge > HEARTBEAT_MAX_AGE_SECONDS
       || wavesCleared > Number(gameSession.reported_wave || 0)
       || kills > Number(gameSession.reported_kills || 0)
-      || cumulativeKillsThroughWave(wavesCleared) > kills) {
+      || cumulativeKillsThroughWave(wavesCleared) > kills
+      || knifeStreak > Number(gameSession.reported_kills || 0)) {
       return json({ error: "progress_not_attested" }, 409, headers);
     }
     const killsDelta = Math.max(0, kills - Number(gameSession.stats_kills_counted || 0));
@@ -103,18 +108,19 @@ export async function reportPlayerProgress(request, env, sessionFromRequest, cor
     const displayName = String(session.global_name || session.username || "").slice(0, 64) || null;
     await env.ADMIN_DB.batch([
       env.ADMIN_DB.prepare(`
-        INSERT INTO player_stats (discord_id, display_name, avatar, best_waves_cleared, total_kills, total_waves_cleared, games_played, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO player_stats (discord_id, display_name, avatar, best_waves_cleared, total_kills, total_waves_cleared, games_played, best_knife_streak, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(discord_id) DO UPDATE SET
           display_name = COALESCE(excluded.display_name, player_stats.display_name),
           avatar = COALESCE(excluded.avatar, player_stats.avatar),
           best_waves_cleared = MAX(player_stats.best_waves_cleared, excluded.best_waves_cleared),
+          best_knife_streak = MAX(player_stats.best_knife_streak, excluded.best_knife_streak),
           total_kills = player_stats.total_kills + ?,
           total_waves_cleared = player_stats.total_waves_cleared + ?,
           games_played = player_stats.games_played + ?,
           updated_at = excluded.updated_at
       `).bind(session.sub, displayName, session.avatar || null, wavesCleared,
-        killsDelta, wavesDelta, gameDelta, now, killsDelta, wavesDelta, gameDelta),
+        killsDelta, wavesDelta, gameDelta, knifeStreak, now, killsDelta, wavesDelta, gameDelta),
       env.ADMIN_DB.prepare(`
         UPDATE game_sessions SET stats_kills_counted = MAX(stats_kills_counted, ?),
           stats_waves_counted = MAX(stats_waves_counted, ?), stats_game_counted = 1

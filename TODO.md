@@ -226,3 +226,10 @@
 - [x] **簡易排行**：`GET /api/leaderboard` 公開前 20 名，依單局最佳完成波次、累計擊殺排序，顯示 Discord 名稱與頭像。主選單新增「排行／成就」按鈕與面板（排行列表＋我的成就進度，未登入提示登入）。
 - migration 0006 已套用到 production D1，Worker 已部署（leaderboard 回空陣列、achievements/progress 未登入回 401）。版本號推到 achievements-1（三處）。zip 內六個檔案有變動（coins.js、main.js、combat.js、loader.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。
 - [ ] 手機驗證：Discord 登入打完一波應解鎖「初戰告捷」，主選單排行／成就面板看到自己上榜與成就進度。
+
+## 夜鷹成就與排行改名（2026-12-13）
+
+- [x] 主選單面板「簡易排行（Discord 綁定）」改名為「排行（Discord 綁定）」。
+- [x] 新增第 14 個成就「夜鷹」：使用戰術匕首連續一擊擊敗 10 名敵人且中途不受任何傷害。判定：敵人須滿血且單刀傷害足以擊殺才計入連續；受傷、步槍擊殺、匕首未一擊擊殺都會歸零。達成當下立即回報，Worker 以心跳擊殺數核對上限後解鎖。migration 0007（player_stats.best_knife_streak）已套用到 production D1，Worker 已部署。版本號推到 night-hawk-1（三處），zip 內六個檔案有變動，共 133 個檔案。
+- 難度提示：匕首傷害頭 112／身 76／腿 58，普通敵人血量第 1 波約 100 且每波 +4.5%，所以只有第 1–3 波的頭部一刀能滿血一擊（重裝敵人不行）；夜鷹基本上要在開局前兩波用匕首爆頭連殺 10 人且零受傷完成。
+- [ ] 手機驗證：面板標題顯示「排行」，成就列表出現「夜鷹」與進度。
