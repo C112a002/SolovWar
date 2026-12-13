@@ -188,3 +188,9 @@
 - 版本號推到 death-cam-1（三處：index.html、runtime、loader.js）。zip 內七個檔案有變動（style.css、audio.js、combat.js、loader.js、player.js、webgpu-pathtracer-runtime.js、index.html），新增 deathcam.js，共 133 個檔案。deathcam.js、combat.js、player.js、audio.js 語法檢查通過。
 - [ ] 手機驗證：死亡時裂紋、雪花、NO SIGNAL 是否出現；按再戰一次後特效消失、畫面恢復。
 - [x] NO SIGNAL 文字移到畫面上方（top 15%），避免被死亡結算卡遮住（線上實測發現）。版本號推到 death-cam-2。
+
+## 天空高頻閃爍修復（2026-12-13）
+
+- [x] **天空有時高頻閃爍**：根因是雲層 shader 的 hash 輸入隨遊玩時間無界增長（cloudTime 直接乘漂移速度進 UV，hash 再乘 123/456 取 fract），手機 GPU 中精度 float 下 fract 精度崩壞，雲噪聲逐幀跳變。模擬驗證：中精度量化下舊 hash 在大輸入時 256 個細胞只剩 1 種 fract 值。修復：hash 改有界常數（0.1031 型）、noise 細胞以 256 平鋪、雲漂移改 CPU 雙精度計算後以 256 週期包回 uniform（lowCloudDrift/highCloudDrift），倍頻改整數倍（2/3/4）讓包回在每個倍頻都無縫（5000 樣本最大差 4e-14）；CPU 版雲場同步更新，太陽遮擋時機不變。另加寬星星與太陽盤的次像素特徵，減少移動時閃爍。雲場統計不變（平均 0.506、覆蓋比例相近），外觀僅圖案換一組。
+- 版本號推到 sky-flicker-1（三處：index.html、runtime、loader.js）。zip 內四個檔案有變動（loader.js、scene.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。scene.js 語法檢查通過。
+- [ ] 手機驗證：長時間遊玩（尤其原本會閃的時段）天空不再高頻閃爍；雲形與漂移正常。
