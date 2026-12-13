@@ -207,3 +207,10 @@
 - [x] **反作弊合理性核對**：新增 `POST /api/game/session/heartbeat`，前端每 10 秒回報波次/擊殺（單調不減、伺服器時間），申領前再送一次最新進度。Worker 核對：心跳 40 秒內新鮮、回報波次 ≥ 申領波次、累計擊殺 ≥ w(w+4)、申領間隔 ≥ max(20,12+2w) 秒、session 年齡 ≥ 25+(w-1)*18 秒；全部在原子 INSERT 內重驗。migration 0005 已套用到 production D1，Worker 已部署（14:30），secrets 全保留，`WIDGET_COINS_API_SECRET` 由 plain_text 改為 secret_text。
 - 版本號推到 coin-anticheat-1（三處）。zip 內六個檔案有變動（access-guard.js、coins.js、main.js、loader.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。
 - [ ] 手機驗證：Discord 登入後完成一波，應看到「C 幣 +10」，主選單餘額增加。
+
+## 多人冷啟動硬化 + 桌機 HUD 重疊（2026-12-13）
+
+- [x] **多人冷啟動大廳沒出現**：直接用多人網址冷啟動時曾直接進遊戲畫面卡在暫停框。結構弱點：`#multiplayerPanel` 預設 hidden，要等 multiplayer.js 讀完 DOM 與 localStorage 才顯示，任一步拋錯面板永遠不顯示且無提示；暫停 overlay 照常顯示；「繼續戰鬥」在未加入伺服器時沒擋。硬化：面板顯示與隱藏 overlay 移到初始化最前面、localStorage 讀寫包 try/catch、custom 模式 querySelector 加 null 保護、加入成功設 `window.__multiplayerJoined`、「繼續戰鬥」在多人未加入時不啟動。冷啟動當下確切失敗步驟未重現，此為結構硬化。
+- [x] **桌機 HYTERA 與波次文字重疊**：手機直/橫向不重疊，只有桌機大畫面重疊。新增 `@media(min-width:1024px) and (orientation:landscape)` 把 `#bodycamHud` top 推到波次文字下方（1440x900 約 97px、1920x1080 約 114px），手機位置不變。
+- 版本號推到 mp-coldstart-1（三處）。zip 內六個檔案有變動（multiplayer.js、player.js、style.css、loader.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。
+- [ ] 線上驗證：多人網址冷啟動大廳出現無暫停框、主選單路徑加入/進入/離開正常、桌機尺寸 HUD 不重疊。
