@@ -169,3 +169,9 @@
 - [x] **卡彈機制**：玩家射擊每發子彈有 0.5/10000（0.005%）機率卡彈，期望約 20000 發一次。觸發後播放 2.6 秒排除故障特殊動畫：傾斜槍身檢查拋殼口、左手拉槍機兩次（退殼與階段音效）、拍彈匣、再拉一次回正；期間無法射擊與換彈、自動退出瞄準姿勢，HUD 彈藥區顯示「卡彈！」、武器槽橘色進度條、橫幅提示。切換到匕首時卡彈計時暫停，切回步槍繼續排除；死亡清除卡彈。彈匣打空的最後一發不觸發（直接換彈）。另留 window.__forceJam 測試入口。
 - 版本號推到 fp-anim-jam-1（三處：index.html、runtime、loader.js）。zip 內六個檔案有變動（style.css、combat.js、loader.js、ui.js、webgpu-pathtracer-runtime.js、index.html），共 131 個檔案。combat.js、ui.js 語法檢查通過；卡彈姿勢曲線、機率與狀態機經模擬驗證（2.6 秒封鎖射擊、之後恢復）。
 - [ ] 手機驗證：轉向慣性、步態擺動、呼吸與喘息、落地沉降、瞄準過渡、換彈動作是否自然；卡彈機率極低（約 20000 發一次）難以實測觸發，如需提高機率或加設定再調整。
+
+## 靶場金屬門紋理（2026-12-13）
+
+- [x] **靶場門套用使用者提供的金屬門紋理**：圖片 887×1774（比例 1:2）縮為 512×1024 JPEG 新增 assets/models/range/textures/metal_door.jpg；loader 靶場模式必要階段載入（失敗不擋遊戲，退回木紋門）。scene.js 雙扇門每扇套完整紋理（門扇 1×2.02 與圖片比例吻合，不拉伸），右扇鏡像讓雙扇對稱，材質改金屬（roughness .52、metalness .68、envMapIntensity .85）。正面預覽確認雙扇對稱、X 斜撐與螺栓完整。
+- 版本號推到 range-door-metal-1（三處：index.html、runtime、loader.js）。zip 內四個檔案有變動（loader.js、scene.js、webgpu-pathtracer-runtime.js、index.html），新增 metal_door.jpg，共 132 個檔案。scene.js、loader.js 語法檢查通過。
+- [ ] 手機驗證：進靶場看雙扇金屬門紋理是否完整、對稱、亮度合適。
