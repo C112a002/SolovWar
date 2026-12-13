@@ -4,6 +4,12 @@ const GAME_WAVE_REWARD = 10;
 const GAME_WAVE_DAILY_LIMIT = 10;
 const GAME_SESSION_MAX_WAVE = 10000;
 const GAME_WAVE_COOLDOWN_SECONDS = 15;
+/* 反作弊合理性下限：敵人以 1.3~2.6 秒間隔生成，第 w 波有 3+2w 名敵人，
+   清完一波不可能快於生成節奏。申領間隔與 session 年齡都必須符合。 */
+const waveMinIntervalSeconds = wave => Math.max(20, 12 + wave * 2);
+const waveMinSessionAgeSeconds = wave => 25 + (wave - 1) * 18;
+const cumulativeKillsThroughWave = wave => wave * (wave + 4);
+const HEARTBEAT_MAX_AGE_SECONDS = 40;
 const GAME_SESSION_MIN_SECONDS = 25;
 const DISCORD_ID_RE = /^\d{17,20}$/;
 const OP_ID_RE = /^[0-9a-f-]{32,36}$/i;
@@ -141,7 +147,7 @@ export async function awardPlayerWaveReward(request, env, sessionFromRequest, co
     if (ban) return json({ error: "player_banned" }, 403, headers);
 
     const gameSession = await env.ADMIN_DB.prepare(
-      "SELECT started_at, ended_at FROM game_sessions WHERE session_id = ? AND discord_id = ? LIMIT 1"
+      "SELECT started_at, ended_at, last_heartbeat_at, heartbeat_count, reported_wave, reported_kills FROM game_sessions WHERE session_id = ? AND discord_id = ? LIMIT 1"
     ).bind(sessionId, session.sub).first();
     if (!gameSession || gameSession.ended_at !== null) return json({ error: "game_session_invalid" }, 403, headers);
 
@@ -152,8 +158,17 @@ export async function awardPlayerWaveReward(request, env, sessionFromRequest, co
       const wallet = await readWallet(env, session.sub);
       return json({ awarded: false, alreadyAwarded: true, balance: wallet.balance }, 200, headers);
     }
-    if (Number(gameSession.started_at) > now - GAME_SESSION_MIN_SECONDS) {
+    if (Number(gameSession.started_at) > now - Math.max(GAME_SESSION_MIN_SECONDS, waveMinSessionAgeSeconds(wave))) {
       return json({ error: "game_session_too_new" }, 409, headers);
+    }
+    /* 心跳核對：必須有新鮮心跳，且回報進度（波次/擊殺）與申領波次一致。
+       舊版前端沒有心跳時回報值為 0，會被擋下並提示更新。 */
+    const heartbeatAge = gameSession.last_heartbeat_at == null ? Infinity : now - Number(gameSession.last_heartbeat_at);
+    if (heartbeatAge > HEARTBEAT_MAX_AGE_SECONDS
+      || Number(gameSession.heartbeat_count || 0) < 1
+      || Number(gameSession.reported_wave || 0) < wave
+      || Number(gameSession.reported_kills || 0) < cumulativeKillsThroughWave(wave)) {
+      return json({ error: "progress_not_attested" }, 409, headers);
     }
 
     const expected = await env.ADMIN_DB.prepare(
@@ -168,7 +183,7 @@ export async function awardPlayerWaveReward(request, env, sessionFromRequest, co
     if (Number(recent?.reward_count || 0) >= GAME_WAVE_DAILY_LIMIT) {
       return json({ error: "daily_reward_limit" }, 429, headers);
     }
-    if (Number(recent?.last_reward || 0) > now - GAME_WAVE_COOLDOWN_SECONDS) {
+    if (Number(recent?.last_reward || 0) > now - Math.max(GAME_WAVE_COOLDOWN_SECONDS, waveMinIntervalSeconds(wave))) {
       return json({ error: "reward_cooldown" }, 429, headers);
     }
 
@@ -185,14 +200,20 @@ export async function awardPlayerWaveReward(request, env, sessionFromRequest, co
         SELECT gs.session_id, gs.discord_id, ?, ?, ? FROM game_sessions gs
         WHERE gs.session_id = ? AND gs.discord_id = ? AND gs.ended_at IS NULL
           AND gs.started_at <= ?
+          AND gs.last_heartbeat_at >= ?
+          AND gs.reported_wave >= ?
+          AND gs.reported_kills >= ?
           AND ? = (SELECT COALESCE(MAX(wave), 0) + 1 FROM game_coin_rewards WHERE session_id = ?)
           AND (SELECT COUNT(*) FROM game_coin_rewards WHERE discord_id = ? AND created_at >= ?) < ?
           AND (SELECT COALESCE(MAX(created_at), 0) FROM game_coin_rewards WHERE discord_id = ?) <= ?
           AND (SELECT balance FROM coin_wallets WHERE discord_id = ?) <= ?
       `).bind(
-        wave, GAME_WAVE_REWARD, now, sessionId, session.sub, now - GAME_SESSION_MIN_SECONDS,
+        wave, GAME_WAVE_REWARD, now, sessionId, session.sub,
+        now - Math.max(GAME_SESSION_MIN_SECONDS, waveMinSessionAgeSeconds(wave)),
+        now - HEARTBEAT_MAX_AGE_SECONDS, wave, cumulativeKillsThroughWave(wave),
         wave, sessionId, session.sub, now - 86400, GAME_WAVE_DAILY_LIMIT,
-        session.sub, now - GAME_WAVE_COOLDOWN_SECONDS, session.sub, MAX_BALANCE - GAME_WAVE_REWARD
+        session.sub, now - Math.max(GAME_WAVE_COOLDOWN_SECONDS, waveMinIntervalSeconds(wave)),
+        session.sub, MAX_BALANCE - GAME_WAVE_REWARD
       ),
       env.ADMIN_DB.prepare(`
         UPDATE coin_wallets SET balance = balance + ?

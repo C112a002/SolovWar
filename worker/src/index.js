@@ -568,6 +568,53 @@ async function startGameSession(request, env) {
   }
 }
 
+/* 遊戲進行中心跳：前端每 10 秒回報目前波次與擊殺數。
+   Worker 只接受單調不減的回報並記錄伺服器時間，波次獎勵申領時
+   會核對心跳新鮮度與進度一致性，提高偽造請領的成本（需即時維持
+   一致回報），但瀏覽器端模擬仍無法被伺服器完全證明。 */
+async function heartbeatGameSession(request, env) {
+  const headers = corsHeaders(request, env);
+  const session = await sessionFromRequest(request, env);
+  if (!session) return json({ error: "unauthorized" }, 401, headers);
+  const limiter = env.GAME_SESSION_LIMITER;
+  if (!limiter || typeof limiter.limit !== "function") {
+    return json({ error: "rate_limiter_unavailable" }, 503, headers);
+  }
+  try {
+    const limited = await limiter.limit({ key: `discord:${session.sub}:heartbeat` });
+    if (!limited.success) return json({ error: "rate_limited" }, 429, headers);
+  } catch (error) {
+    console.error("Game heartbeat rate limit failed", error);
+    return json({ error: "rate_limiter_unavailable" }, 503, headers);
+  }
+  let body;
+  try {
+    const text = await request.text();
+    if (text.length > 512) return json({ error: "request_too_large" }, 413, headers);
+    body = JSON.parse(text);
+  } catch { return json({ error: "invalid_json" }, 400, headers); }
+  const wave = body?.wave, kills = body?.kills;
+  if (!validSessionId(body?.sessionId)
+    || !Number.isSafeInteger(wave) || wave < 0 || wave > 10000
+    || !Number.isSafeInteger(kills) || kills < 0 || kills > 100000000) {
+    return json({ error: "invalid_heartbeat" }, 400, headers);
+  }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const result = await env.ADMIN_DB.prepare(`
+      UPDATE game_sessions
+      SET last_heartbeat_at = ?, heartbeat_count = heartbeat_count + 1,
+          reported_wave = MAX(reported_wave, ?), reported_kills = MAX(reported_kills, ?)
+      WHERE session_id = ? AND discord_id = ? AND ended_at IS NULL
+    `).bind(now, wave, kills, body.sessionId, session.sub).run();
+    if (!result.meta?.changes) return json({ error: "game_session_invalid" }, 403, headers);
+    return json({ ok: true }, 200, headers);
+  } catch (error) {
+    console.error("Game heartbeat failed", error);
+    return json({ error: "admin_database_unavailable" }, 503, headers);
+  }
+}
+
 async function endGameSession(request, env) {
   const headers = corsHeaders(request, env);
   const authorization = request.headers.get("Authorization") || "";
@@ -619,6 +666,7 @@ export default {
         return await handleBotCoinRequest(request, env, url.pathname);
       }
       if (url.pathname === "/api/game/session/start" && request.method === "POST") return await startGameSession(request, env);
+      if (url.pathname === "/api/game/session/heartbeat" && request.method === "POST") return await heartbeatGameSession(request, env);
       if (url.pathname === "/api/game/session/end" && request.method === "POST") return await endGameSession(request, env);
       return json({ service: "SolovWar Discord auth", ok: true });
     } catch (error) {

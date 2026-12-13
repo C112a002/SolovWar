@@ -200,3 +200,10 @@
 - [x] **天空看起來被分割**：使用者截圖（14:02 靶場抬頭）顯示大塊直線邊界的分割面。原因有三：noise 細胞角落 hash 未包回 256 平鋪，UV 跨 0 處有一條不連續接縫；雲細胞太大（抬頭時一格占半個畫面），雙線性插值直線邊被覆蓋門檻放大；新 hash 圖案在該位置對比強。修復：角落 hash 同步包回（接縫跳變模擬 0.00000）；雲場加入 domain warp 扭曲座標打散直線邊；UV 尺度加倍讓雲團變小（漂移速度同步加倍，角速度不變）；覆蓋/形態門檻放寬、雲暗部提亮、不透明度略降；倍頻恢復非整數（2.05/2.7/3.8），每個倍頻漂移各自在 CPU 包回 uniform，閃爍修復的精度保證不變。CPU 版雲場同步鏡像。預覽圖確認雲形流動自然、無直線分割。
 - 版本號推到 sky-warp-1（三處：index.html、runtime、loader.js）。zip 內四個檔案有變動（loader.js、scene.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。scene.js 語法檢查通過。
 - [ ] 手機驗證：抬頭看天空不再有分割面，雲形自然；長時間遊玩仍不閃爍。
+
+## 波次 C 幣獎勵上線確認與反作弊加強（2026-12-13）
+
+- [x] **Production 狀態確認**：reward-wave 路由其實已部署（未登入 POST 回 401，未知路徑回 200 服務訊息可區分；Worker 今日 14:07 由 wrangler 部署，D1 `game_coin_rewards` 已有 36 筆實際入帳、9 個錢包）。前端、migration、路由三者皆已上線，可實際領取。
+- [x] **反作弊合理性核對**：新增 `POST /api/game/session/heartbeat`，前端每 10 秒回報波次/擊殺（單調不減、伺服器時間），申領前再送一次最新進度。Worker 核對：心跳 40 秒內新鮮、回報波次 ≥ 申領波次、累計擊殺 ≥ w(w+4)、申領間隔 ≥ max(20,12+2w) 秒、session 年齡 ≥ 25+(w-1)*18 秒；全部在原子 INSERT 內重驗。migration 0005 已套用到 production D1，Worker 已部署（14:30），secrets 全保留，`WIDGET_COINS_API_SECRET` 由 plain_text 改為 secret_text。
+- 版本號推到 coin-anticheat-1（三處）。zip 內六個檔案有變動（access-guard.js、coins.js、main.js、loader.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。
+- [ ] 手機驗證：Discord 登入後完成一波，應看到「C 幣 +10」，主選單餘額增加。
