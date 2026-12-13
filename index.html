@@ -25,7 +25,7 @@
 </head>
 <body>
   <div id="splash-screen" aria-hidden="true">
-    <video id="splash-video" playsinline preload="auto" src="./menu-assets/splash.mp4?v=splash-1"></video>
+    <video id="splash-video" playsinline preload="auto" src="./menu-assets/splash.mp4?v=splash-2"></video>
     <span class="splash-skip">點擊跳過</span>
   </div>
   <script>
@@ -47,7 +47,7 @@
       overlay.addEventListener('click',dismiss);
       video.addEventListener('ended',dismiss);
       video.addEventListener('error',dismiss);
-      setTimeout(dismiss,9000);
+      setTimeout(dismiss,12000);
       video.muted=false;
       var p=video.play();
       if(p&&p.catch)p.catch(function(){

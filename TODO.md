@@ -214,3 +214,8 @@
 - [x] **桌機 HYTERA 與波次文字重疊**：手機直/橫向不重疊，只有桌機大畫面重疊。新增 `@media(min-width:1024px) and (orientation:landscape)` 把 `#bodycamHud` top 推到波次文字下方（1440x900 約 97px、1920x1080 約 114px），手機位置不變。
 - 版本號推到 mp-coldstart-1（三處）。zip 內六個檔案有變動（multiplayer.js、player.js、style.css、loader.js、webgpu-pathtracer-runtime.js、index.html），共 133 個檔案。
 - [ ] 線上驗證：多人網址冷啟動大廳出現無暫停框、主選單路徑加入/進入/離開正常、桌機尺寸 HUD 不重疊。
+
+## 開屏動畫更換（2026-12-13）
+
+- [x] 使用者提供新開屏影片（1280x720、8.34 秒、HEVC+AAC）：先顯示「遊戲前請詳閱」光敏性癲癇警告文字，再接 SOLOV 地球標誌動畫。轉碼為 H.264+AAC faststart（1,564,932 bytes）覆蓋 `menu-assets/splash.mp4`；影片 URL 版本推到 splash-2 避免快取；安全逾時由 9 秒放寬到 12 秒，避免載入稍慢時切掉標誌結尾。其餘行為不變：每工作階段播一次、點擊跳過、有聲自動播放被擋時靜音。
+- [ ] 手機驗證：關閉分頁重開主選單，警告文字與標誌完整播完後進主選單；點擊可跳過。
