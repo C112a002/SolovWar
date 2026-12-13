@@ -136,3 +136,7 @@ npx wrangler deploy
 ```
 
 首次部署此版本至尚未套用 migration 的環境時，先執行 `npx wrangler d1 migrations apply solovwar-admin-access --remote`。部署完成後，未登入的 `POST /api/player/coins/reward-wave` 應被拒絕，而非回傳通用成功回應。
+
+### 成就與簡易排行（Discord 綁定）
+
+13 個成就（單局波次、累計擊殺、累計波次、遊玩局數、C 幣獎勵累計），定義在 `worker/src/achievements.js`。遊戲端在完成波次與死亡時 `POST /api/player/progress` 回報本局累計完成波次與擊殺；Worker 以心跳 `reported_wave`/`reported_kills` 為上限核對，同一 session 只計入增量，解鎖即回傳 `newlyUnlocked` 供遊戲內提示。`GET /api/player/achievements` 回傳本人成就與進度；`GET /api/leaderboard` 公開回傳前 20 名（依單局最佳完成波次、累計擊殺排序，顯示 Discord 名稱與頭像）。主選單「排行／成就」按鈕開啟面板。migration `0006_achievements_leaderboard.sql` 已套用到 production D1，Worker 已部署（2026-12-13）。

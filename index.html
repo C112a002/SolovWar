@@ -93,6 +93,7 @@
     </section>
 
     <button class="announcement-button" id="announcement-open" type="button" aria-haspopup="dialog" aria-controls="announcement-dialog">公告</button>
+    <button class="ranking-button" id="ranking-open" type="button" aria-haspopup="dialog" aria-controls="ranking-dialog">排行／成就</button>
 
     <section class="mode-screen" id="mode-screen" hidden tabindex="-1" aria-labelledby="mode-title" aria-describedby="mode-subtitle">
       <div class="mode-shell">
@@ -245,10 +246,21 @@
       </section>
     </div>
 
+    <div class="dialog-backdrop" id="ranking-dialog" hidden>
+      <section class="announcement-panel" role="dialog" aria-modal="true" aria-labelledby="ranking-title">
+        <header class="announcement-header"><div><p class="announcement-eyebrow">LEADERBOARD &amp; ACHIEVEMENTS</p><h1 id="ranking-title">排行／成就</h1></div><button class="announcement-close" id="ranking-close" type="button" aria-label="關閉排行">×</button></header>
+        <p class="announcement-loading" id="ranking-loading" role="status" aria-live="polite">正在載入…</p>
+        <h2 class="ranking-subtitle">簡易排行（Discord 綁定）</h2>
+        <ol class="ranking-list" id="ranking-list"></ol>
+        <h2 class="ranking-subtitle">我的成就</h2>
+        <ul class="achievement-list" id="achievement-list"></ul>
+      </section>
+    </div>
+
     <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
   </main>
   <script src="./auth-config.js"></script>
   <script src="./discord-auth.js" defer></script>
-  <script src="./menu.js?v=mode-select-1" defer></script>
+  <script src="./menu.js?v=ranking-1" defer></script>
 </body>
 </html>

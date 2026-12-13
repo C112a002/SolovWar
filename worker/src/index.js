@@ -24,6 +24,7 @@ async function signAdminPayload(privateKeyBase64, payload) {
 }
 
 import { getPlayerCoinBalance, getWidgetCoinBalance, awardPlayerWaveReward, handleBotCoinRequest } from "./coins.js";
+import { reportPlayerProgress, getPlayerAchievements, getLeaderboard } from "./achievements.js";
 
 function fromBase64url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
@@ -664,6 +665,15 @@ export default {
       }
       if (url.pathname.startsWith("/api/bot/coins/")) {
         return await handleBotCoinRequest(request, env, url.pathname);
+      }
+      if (url.pathname === "/api/player/progress" && request.method === "POST") {
+        return await reportPlayerProgress(request, env, sessionFromRequest, corsHeaders);
+      }
+      if (url.pathname === "/api/player/achievements" && request.method === "GET") {
+        return await getPlayerAchievements(request, env, sessionFromRequest, corsHeaders);
+      }
+      if (url.pathname === "/api/leaderboard" && request.method === "GET") {
+        return await getLeaderboard(request, env, corsHeaders);
       }
       if (url.pathname === "/api/game/session/start" && request.method === "POST") return await startGameSession(request, env);
       if (url.pathname === "/api/game/session/heartbeat" && request.method === "POST") return await heartbeatGameSession(request, env);

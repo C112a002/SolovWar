@@ -13,6 +13,12 @@
   const announcementClose = document.querySelector(".announcement-close");
   const announcementList = document.querySelector("#announcement-list");
   const announcementLoading = document.querySelector("#announcement-loading");
+  const rankingButton = document.querySelector("#ranking-open");
+  const rankingDialog = document.querySelector("#ranking-dialog");
+  const rankingClose = document.querySelector("#ranking-close");
+  const rankingList = document.querySelector("#ranking-list");
+  const rankingLoading = document.querySelector("#ranking-loading");
+  const achievementList = document.querySelector("#achievement-list");
   const status = document.querySelector("#settings-status");
   const keybindList = document.querySelector("#keybind-list");
   const coinBalancePanel = document.querySelector("[data-coin-balance]");
@@ -255,6 +261,105 @@
     }
   }
 
+  function renderLeaderboard(items) {
+    rankingList.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement("li");
+      empty.className = "announcement-empty";
+      empty.textContent = "尚無排行資料，Discord 登入並完成一波即可上榜。";
+      rankingList.append(empty);
+      return;
+    }
+    for (const item of items) {
+      const row = document.createElement("li");
+      row.className = "ranking-row";
+      const rank = document.createElement("span");
+      rank.className = "ranking-rank";
+      rank.textContent = `#${item.rank}`;
+      row.append(rank);
+      if (item.avatarUrl) {
+        const img = document.createElement("img");
+        img.src = item.avatarUrl;
+        img.alt = "";
+        img.loading = "lazy";
+        row.append(img);
+      }
+      const name = document.createElement("span");
+      name.className = "ranking-name";
+      name.textContent = item.name;
+      const stats = document.createElement("span");
+      stats.className = "ranking-stats";
+      stats.textContent = `最佳 ${item.bestWavesCleared} 波 · 擊殺 ${item.totalKills}`;
+      row.append(name, stats);
+      rankingList.append(row);
+    }
+  }
+
+  function renderAchievements(items, loggedIn) {
+    achievementList.replaceChildren();
+    if (!loggedIn) {
+      const empty = document.createElement("li");
+      empty.className = "announcement-empty";
+      empty.textContent = "Discord 登入後可查看與解鎖成就。";
+      achievementList.append(empty);
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement("li");
+      card.className = `achievement-card${item.unlockedAt ? " unlocked" : ""}`;
+      const title = document.createElement("h3");
+      title.textContent = `${item.unlockedAt ? "🏆" : "🔒"} ${item.name}`;
+      const desc = document.createElement("p");
+      desc.textContent = item.desc;
+      const progress = document.createElement("p");
+      progress.className = "achievement-progress";
+      progress.textContent = item.unlockedAt
+        ? `已解鎖 ${new Date(item.unlockedAt * 1000).toLocaleDateString("zh-TW")}`
+        : `${item.progress} / ${item.threshold}`;
+      card.append(title, desc, progress);
+      achievementList.append(card);
+    }
+  }
+
+  async function loadRanking() {
+    const workerUrl = window.SolovWarDiscord?.getWorkerUrl();
+    const token = window.SolovWarDiscord?.getToken();
+    if (!workerUrl) {
+      rankingLoading.textContent = "排行服務尚未設定，請稍後再試。";
+      renderLeaderboard([]);
+      renderAchievements([], Boolean(token));
+      return;
+    }
+    rankingLoading.textContent = "正在載入…";
+    try {
+      const leaderboardResponse = await fetch(`${workerUrl}/api/leaderboard`);
+      if (!leaderboardResponse.ok) throw new Error("leaderboard_load_failed");
+      const leaderboard = await leaderboardResponse.json();
+      renderLeaderboard(Array.isArray(leaderboard.leaderboard) ? leaderboard.leaderboard : []);
+      if (token) {
+        const achievementsResponse = await fetch(`${workerUrl}/api/player/achievements`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!achievementsResponse.ok) throw new Error("achievements_load_failed");
+        const result = await achievementsResponse.json();
+        renderAchievements(Array.isArray(result.achievements) ? result.achievements : [], true);
+      } else {
+        renderAchievements([], false);
+      }
+      rankingLoading.textContent = "排行依單局最佳完成波次排序，成就綁定 Discord 帳號。";
+    } catch {
+      rankingLoading.textContent = "目前無法連線至排行服務，請稍後再試。";
+      renderLeaderboard([]);
+      renderAchievements([], Boolean(token));
+    }
+  }
+
+  function closeRanking({ restoreFocus = true } = {}) {
+    if (rankingDialog.hidden) return;
+    rankingDialog.hidden = true;
+    if (restoreFocus) rankingButton.focus();
+  }
+
   function closeAnnouncements({ restoreFocus = true } = {}) {
     if (announcementDialog.hidden) return;
     announcementDialog.hidden = true;
@@ -382,6 +487,15 @@
     loadAnnouncements();
   });
   announcementClose.addEventListener("click", () => closeAnnouncements());
+  rankingButton.addEventListener("click", () => {
+    rankingDialog.hidden = false;
+    rankingClose.focus();
+    loadRanking();
+  });
+  rankingClose.addEventListener("click", () => closeRanking());
+  rankingDialog.addEventListener("click", event => {
+    if (event.target === rankingDialog) closeRanking();
+  });
   announcementDialog.addEventListener("click", event => {
     if (event.target === announcementDialog) closeAnnouncements();
   });
@@ -440,6 +554,7 @@
       if (!settingsDialog.hidden) closeSettings();
       else if (!aboutDialog.hidden) closeAbout();
       else if (!announcementDialog.hidden) closeAnnouncements();
+      else if (!rankingDialog.hidden) closeRanking();
       else if (modeScreen && !modeScreen.hidden) closeModeSelect();
     }
   });
