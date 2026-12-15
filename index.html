@@ -25,44 +25,49 @@
 </head>
 <body>
   <div id="splash-screen" aria-hidden="true">
-    <video id="splash-video" playsinline preload="auto" src="./menu-assets/splash.mp4?v=splash-2"></video>
+    <video id="splash-video" autoplay muted playsinline preload="auto" src="./menu-assets/splash.mp4?v=splash-2"></video>
     <span class="splash-skip">點擊跳過</span>
   </div>
   <script>
     /* 開屏動畫：每個瀏覽器工作階段只播一次（從遊戲返回主選單不重播）。
-       先嘗試有聲播放，瀏覽器擋下自動播放時改為靜音播放；播完、點擊、載入失敗或逾時都會淡出，絕不把使用者擋在黑畫面後。 */
+       全程靜音自動播放（音軌本身靜音，iOS 無手勢開聲會暫停）；播完、點擊、載入失敗或逾時都會淡出，絕不把使用者擋在黑畫面後。 */
     (function(){
       var overlay=document.getElementById('splash-screen');
       if(!overlay)return;
       var KEY='solovwar-splash-shown',shown=false;
       try{shown=!!sessionStorage.getItem(KEY);}catch(e){}
       if(shown){overlay.remove();return;}
-      var video=document.getElementById('splash-video'),done=false,started=false;
+      var video=document.getElementById('splash-video'),done=false,started=false,capTimer=null;
       function dismiss(){
         if(done)return;done=true;
         try{sessionStorage.setItem(KEY,'1');}catch(e){}
         overlay.classList.add('splash-hide');
         setTimeout(function(){overlay.remove();},500);
       }
-      function start(){
+      /* 硬上限：不管播不播得起來都不把使用者擋在黑畫面後 */
+      capTimer=setTimeout(dismiss,12000);
+      function start(fromTap){
         if(started||done)return;
-        /* iOS 只允許靜音自動播放；先靜音播，播起來後再嘗試開聲 */
+        /* 全程靜音：splash.mp4 音軌是靜音（-91dB），開聲無好處，
+           且 iOS 規定無手勢開聲會直接暫停播放 */
         video.muted=true;
         var p=video.play();
         if(p&&p.then)p.then(function(){
           started=true;
-          setTimeout(dismiss,12000);
-          video.muted=false;
-        }).catch(function(){started=false;});
+          if(fromTap){clearTimeout(capTimer);capTimer=setTimeout(dismiss,10000);}
+        }).catch(function(){
+          started=false;
+          /* 點了還播不起來就照「點擊跳過」直接進主選單，不困住使用者 */
+          if(fromTap)dismiss();
+        });
         else started=true;
       }
       overlay.addEventListener('click',function(){
-        /* 還沒播起來時點擊是開始播放，播起來後點擊才是跳過 */
-        if(!started)start();else dismiss();
+        if(!started)start(true);else dismiss();
       });
       video.addEventListener('ended',dismiss);
       video.addEventListener('error',function(){
-        if(!started){video.load();start();}
+        if(!started)dismiss();
       });
       start();
     })();
