@@ -37,24 +37,34 @@
       var KEY='solovwar-splash-shown',shown=false;
       try{shown=!!sessionStorage.getItem(KEY);}catch(e){}
       if(shown){overlay.remove();return;}
-      var video=document.getElementById('splash-video'),done=false;
+      var video=document.getElementById('splash-video'),done=false,started=false;
       function dismiss(){
         if(done)return;done=true;
         try{sessionStorage.setItem(KEY,'1');}catch(e){}
         overlay.classList.add('splash-hide');
         setTimeout(function(){overlay.remove();},500);
       }
-      overlay.addEventListener('click',dismiss);
-      video.addEventListener('ended',dismiss);
-      video.addEventListener('error',dismiss);
-      setTimeout(dismiss,12000);
-      video.muted=false;
-      var p=video.play();
-      if(p&&p.catch)p.catch(function(){
+      function start(){
+        if(started||done)return;
+        /* iOS 只允許靜音自動播放；先靜音播，播起來後再嘗試開聲 */
         video.muted=true;
-        var p2=video.play();
-        if(p2&&p2.catch)p2.catch(function(){setTimeout(dismiss,500);});
+        var p=video.play();
+        if(p&&p.then)p.then(function(){
+          started=true;
+          setTimeout(dismiss,12000);
+          video.muted=false;
+        }).catch(function(){started=false;});
+        else started=true;
+      }
+      overlay.addEventListener('click',function(){
+        /* 還沒播起來時點擊是開始播放，播起來後點擊才是跳過 */
+        if(!started)start();else dismiss();
       });
+      video.addEventListener('ended',dismiss);
+      video.addEventListener('error',function(){
+        if(!started){video.load();start();}
+      });
+      start();
     })();
   </script>
   <main class="home-screen">
