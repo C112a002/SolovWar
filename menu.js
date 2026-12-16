@@ -726,17 +726,26 @@
       if (!leaderboardResponse.ok) throw new Error("leaderboard_load_failed");
       const leaderboard = await leaderboardResponse.json();
       renderLeaderboard(Array.isArray(leaderboard.leaderboard) ? leaderboard.leaderboard : []);
+      /* 成就載入失敗（例如登入過期）不應拖垮已載入的排行 */
+      let achievementsOk = false;
       if (token) {
-        const achievementsResponse = await fetch(`${workerUrl}/api/player/achievements`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!achievementsResponse.ok) throw new Error("achievements_load_failed");
-        const result = await achievementsResponse.json();
-        renderAchievements(Array.isArray(result.achievements) ? result.achievements : [], true);
+        try {
+          const achievementsResponse = await fetch(`${workerUrl}/api/player/achievements`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (!achievementsResponse.ok) throw new Error("achievements_load_failed");
+          const result = await achievementsResponse.json();
+          renderAchievements(Array.isArray(result.achievements) ? result.achievements : [], true);
+          achievementsOk = true;
+        } catch {
+          renderAchievements([], false);
+        }
       } else {
         renderAchievements([], false);
       }
-      rankingLoading.textContent = "排行依單局最佳完成波次排序，成就綁定 Discord 帳號。";
+      rankingLoading.textContent = token && !achievementsOk
+        ? "排行依單局最佳完成波次排序。成就載入失敗，登入可能已過期，請重新登入 Discord。"
+        : "排行依單局最佳完成波次排序，成就綁定 Discord 帳號。";
     } catch {
       rankingLoading.textContent = "目前無法連線至排行服務，請稍後再試。";
       renderLeaderboard([]);

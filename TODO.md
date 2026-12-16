@@ -336,3 +336,8 @@
 - 新指標 total_headshots/total_knife_kills/flawless_waves/best_kills_run：migration 0009 已套用 production D1，Worker 已部署；遊戲端回報爆頭/匕首擊殺/無傷波次，Worker 以擊殺數與完成波次為上限核對、只計增量。版本號 hardcore-ach-1（三處）。
 - 推送前已同步最新遠端（賽季排位合併後），本機未提交選單修改已保存 patch + stash，未覆蓋遠端新檔案。
 - [ ] 手機驗證：成就列表顯示 29 個、爆頭/匕首/無傷進度有累計。
+
+## 排行顯示無法連線修復（2026-12-16）
+
+- 使用者截圖「目前無法連線至排行服務」。查 production：/api/leaderboard 正常 200。根因在前端 loadRanking：排行與成就共用同一 try/catch，成就請求失敗（登入 token 過期）會把已載入排行一起清空並顯示無法連線。改為成就獨立 try/catch，失敗只提示重新登入，排行照常顯示。menu.js 版本 ranking-fix-1。
+- [ ] 手機驗證：排行正常顯示；若成就區提示登入過期，重新登入 Discord 後成就出現。
