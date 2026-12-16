@@ -25,6 +25,7 @@ async function signAdminPayload(privateKeyBase64, payload) {
 
 import { getPlayerCoinBalance, getWidgetCoinBalance, awardPlayerWaveReward, handleBotCoinRequest } from "./coins.js";
 import { reportPlayerProgress, getPlayerAchievements, getLeaderboard } from "./achievements.js";
+import { getRankedProfile, getRankedLeaderboard, submitRankedMatch } from "./ranked.js";
 
 function fromBase64url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
@@ -674,6 +675,21 @@ export default {
       }
       if (url.pathname === "/api/leaderboard" && request.method === "GET") {
         return await getLeaderboard(request, env, corsHeaders);
+      }
+      if (url.pathname === "/api/ranked/profile") {
+        return request.method === "GET"
+          ? await getRankedProfile(request, env, sessionFromRequest, corsHeaders)
+          : json({ error: "method_not_allowed" }, 405, corsHeaders(request, env));
+      }
+      if (url.pathname === "/api/ranked/leaderboard") {
+        return request.method === "GET"
+          ? await getRankedLeaderboard(request, env, corsHeaders)
+          : json({ error: "method_not_allowed" }, 405, corsHeaders(request, env));
+      }
+      if (url.pathname === "/api/ranked/match-result") {
+        return request.method === "POST"
+          ? await submitRankedMatch(request, env, corsHeaders)
+          : json({ error: "method_not_allowed" }, 405, corsHeaders(request, env));
       }
       if (url.pathname === "/api/game/session/start" && request.method === "POST") return await startGameSession(request, env);
       if (url.pathname === "/api/game/session/heartbeat" && request.method === "POST") return await heartbeatGameSession(request, env);

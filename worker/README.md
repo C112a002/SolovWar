@@ -140,3 +140,18 @@ npx wrangler deploy
 ### 成就與排行（Discord 綁定）
 
 13 個成就（單局波次、累計擊殺、累計波次、遊玩局數、C 幣獎勵累計），定義在 `worker/src/achievements.js`。遊戲端在完成波次與死亡時 `POST /api/player/progress` 回報本局累計完成波次與擊殺；Worker 以心跳 `reported_wave`/`reported_kills` 為上限核對，同一 session 只計入增量，解鎖即回傳 `newlyUnlocked` 供遊戲內提示。`GET /api/player/achievements` 回傳本人成就與進度；`GET /api/leaderboard` 公開回傳前 20 名（依單局最佳完成波次、累計擊殺排序，顯示 Discord 名稱與頭像）。主選單「排行／成就」按鈕開啟面板。migration `0006_achievements_leaderboard.sql` 已套用到 production D1，Worker 已部署（2026-12-13）。
+
+
+## 賽季排位（尚未部署）
+
+排位資料使用 `migrations/0008_ranked_seasons.sql`，Worker 實作位於 `src/ranked.js`。首次呼叫排位 API 時建立首季，起始時間為該次呼叫 UTC 時間，之後每季依前一季結束時間延續三個日曆月；閒置期間錯過的季度會在下一次 API 存取時補建，舊季及其玩家資料保留供歷史查詢。規則預設為青銅、白銀、白金、黃金、鑽石、傳奇、不朽傳奇，起始 0 分、勝 +25、敗 −20（最低 0）、每 200 分升一階；需在正式上線前確認遊戲產品規則。
+
+| Method / path | 用途 | 權限 |
+| --- | --- | --- |
+| `GET /api/ranked/profile` | 本人本季段位、積分、勝敗與季期 | 有效 Discord session |
+| `GET /api/ranked/leaderboard?seasonId=...` | 指定賽季前 20 名；不回傳 Discord ID，`avatarUrl` 為 `null`（Discord CDN 頭像 URL 會把 ID 放在路徑） | 公開，只讀；省略 seasonId 時讀取當季 |
+| `POST /api/ranked/match-result` | 記錄官方伺服器完成的比賽；matchId + 玩家資料具冪等性 | `Authorization: Bearer <RANKED_SERVER_SECRET>`，僅服務端 |
+
+**上線前阻塞事項：**目前 Git repo 沒有官方 Socket.IO 多人服務端原始碼；自訂伺服器與 P2P 的傷害／勝負可由客戶端控制，因此它們不得提交排位結果。`/api/ranked/match-result` 只有在 `RANKED_SERVER_SECRET` 由官方伺服器安全保存並由該伺服器驗證玩家 Discord session/身分、判定結果後才可使用。不得把 secret 放入 Pages、瀏覽器、Git 或自訂伺服器範本。若官方伺服器無法安全核實 Discord 身分，維持 fail-closed，不要接受瀏覽器傳來的勝負。
+
+此變更尚未套用 migration、設定 secret 或部署。正式部署需先在受控環境確認三個月首季起點與積分規則，更新官方多人服務端的身分驗證及結果回報，再套用 `0008_ranked_seasons.sql` 並設定 `RANKED_SERVER_SECRET`，最後部署 Worker / Pages。不要直接在尚未配置官方伺服器之前開啟使用者排位賽。
