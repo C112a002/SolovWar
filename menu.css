@@ -206,3 +206,43 @@ button,a{-webkit-tap-highlight-color:transparent}
 .achievement-card p{margin:0;font-size:12px;color:#b9cfe2}
 .achievement-progress{margin-top:6px;font-size:12px;color:#38f2c8;font-weight:700}
 @media(max-width:700px){.ranking-button{min-height:42px;padding:0 16px;font-size:13px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 54px)}}
+
+/* 賽季排位：沿用排行面板的深藍底＋青綠強調色，段位以徽章顏色區分（順序：青銅、白銀、白金、黃金、鑽石、傳奇、不朽傳奇） */
+.ranked-section{margin-top:4px}
+.ranked-subtitle{margin:16px 0 8px;font-size:14px;letter-spacing:.08em;color:#9fd8ff}
+.ranked-status{margin:0 0 8px;color:#9eb2c9;font-size:13px;line-height:1.6}
+.ranked-status:empty{display:none}
+.ranked-season{margin:0 0 10px;padding:10px 12px;border:1px solid rgba(126,180,224,.25);border-radius:3px;background:rgba(10,24,38,.7);color:#d4e2ef;font-size:13px;line-height:1.7}
+.ranked-season strong{color:#38f2c8;letter-spacing:.06em}
+.ranked-season time{white-space:nowrap}
+.ranked-card{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:14px;border:1px solid rgba(56,242,200,.45);border-left:3px solid #38f2c8;border-radius:3px;background:linear-gradient(100deg,rgba(15,34,49,.95),rgba(8,18,30,.88))}
+.ranked-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid currentColor;border-radius:999px;background:rgba(7,16,28,.65);font-size:16px;font-weight:900;letter-spacing:.14em;white-space:nowrap}
+.ranked-badge::before{content:"";width:9px;height:9px;flex:0 0 auto;background:currentColor;transform:rotate(45deg)}
+.ranked-badge-small{padding:2px 9px;font-size:11px;letter-spacing:.08em}
+.ranked-badge-small::before{width:6px;height:6px}
+.tier-bronze{color:#e0a878}.tier-silver{color:#d7e1ec}.tier-platinum{color:#9fe8e0}.tier-gold{color:#f5c76b}.tier-diamond{color:#8fd0ff}.tier-legend{color:#d8a6ff}.tier-immortal{color:#ffb08a}.tier-unknown{color:#b9cfe2}
+.ranked-rating{color:#f2fbff;font-size:15px;line-height:1.5}
+.ranked-rating strong{font-size:22px;color:#38f2c8}
+.ranked-record{margin-left:auto;color:#d4e2ef;font-size:13px;line-height:1.6;text-align:right}
+.ranked-progress-wrap{flex:1 1 100%}
+.ranked-progress-wrap label{display:block;margin-bottom:5px;color:#b9cfe2;font-size:12.5px;line-height:1.6}
+.ranked-progress{width:100%;height:10px;appearance:none;border:1px solid rgba(126,180,224,.35);border-radius:999px;background:rgba(7,16,28,.8);overflow:hidden}
+.ranked-progress::-webkit-progress-bar{background:rgba(7,16,28,.8)}
+.ranked-progress::-webkit-progress-value{background:#38f2c8}
+.ranked-progress::-moz-progress-bar{background:#38f2c8}
+.ranked-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ranked-actions:empty{display:none}
+.ranked-action{min-height:44px;padding:0 18px;border:1px solid rgba(56,242,200,.65);border-radius:3px;background:rgba(12,45,51,.9);color:#38f2c8;font:inherit;font-size:13px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.ranked-action:hover,.ranked-action:focus-visible{background:#18545c;outline:2px solid rgba(56,242,200,.85);outline-offset:2px}
+.ranked-row{flex-wrap:wrap}
+.ranked-row .ranking-name{min-width:0}
+.ranked-row .ranking-stats{margin-left:auto}
+.ranked-note{margin:10px 0 0;color:#839ab1;font-size:12px;line-height:1.7}
+@media(max-width:700px){
+  .ranked-card{gap:10px 12px;padding:12px}
+  .ranked-record{margin-left:0;text-align:left}
+  .ranked-action{flex:1 1 100%}
+  .ranked-row{gap:6px 8px}
+  .ranked-row .ranking-stats{flex:1 1 100%;margin-left:0;padding-left:calc(2em + 8px);text-align:left}
+  .ranked-season time{white-space:normal}
+}

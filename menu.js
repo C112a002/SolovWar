@@ -19,6 +19,12 @@
   const rankingList = document.querySelector("#ranking-list");
   const rankingLoading = document.querySelector("#ranking-loading");
   const achievementList = document.querySelector("#achievement-list");
+  const rankedStatus = document.querySelector("#ranked-status");
+  const rankedProfile = document.querySelector("#ranked-profile");
+  const rankedLoginButton = document.querySelector("#ranked-login");
+  const rankedRetryButton = document.querySelector("#ranked-retry");
+  const rankedLeaderboard = document.querySelector("#ranked-leaderboard");
+  const rankedLeaderboardStatus = document.querySelector("#ranked-leaderboard-status");
   const status = document.querySelector("#settings-status");
   const keybindList = document.querySelector("#keybind-list");
   const coinBalancePanel = document.querySelector("[data-coin-balance]");
@@ -54,6 +60,9 @@
   let noticeTimer;
   let capturing = null;
   let coinRequestId = 0;
+  let rankedRequestId = 0;
+  let rankedCountdownTimer = null;
+  let rankedSeasonTimes = null;
   let modeHistoryPushed = false;
 
   function readSettings() {
@@ -321,6 +330,387 @@
     }
   }
 
+  /* 賽季排位（僅前端顯示）：積分與勝敗只由官方伺服器驗證結算，前端不計分、
+     不提交勝負；自訂伺服器／P2P 不列入。契約為 GET /api/ranked/profile 與
+     GET /api/ranked/leaderboard?seasonId=...，解析容忍扁平或巢狀包裝、
+     epoch 秒／毫秒／ISO 時間與中英文段位值；欄位缺失或載入失敗時顯示明確
+     狀態，絕不把缺值假顯示為 0 分。段位順序依需求：青銅、白銀、白金、
+     黃金、鑽石、傳奇、不朽傳奇（白金在黃金之前）。 */
+  const RANKED_TIERS = [
+    { key: "bronze", label: "青銅" },
+    { key: "silver", label: "白銀" },
+    { key: "platinum", label: "白金" },
+    { key: "gold", label: "黃金" },
+    { key: "diamond", label: "鑽石" },
+    { key: "legend", label: "傳奇" },
+    { key: "immortal", label: "不朽傳奇" }
+  ];
+  const RANKED_TIER_ALIASES = {
+    bronze: 0, "青銅": 0, silver: 1, "白銀": 1, platinum: 2, plat: 2, "白金": 2,
+    gold: 3, "黃金": 3, diamond: 4, "鑽石": 4, legend: 5, "傳奇": 5,
+    immortal: 6, immortal_legend: 6, "immortal-legend": 6, immortallegend: 6,
+    "不朽傳奇": 6, "不朽": 6
+  };
+
+  function rankedTierInfo(value) {
+    if (typeof value !== "string") return null;
+    const normalized = value.trim().toLowerCase();
+    if (!normalized) return null;
+    const index = RANKED_TIER_ALIASES[normalized];
+    if (index === undefined) return { key: "unknown", label: value.trim(), index: -1 };
+    return { ...RANKED_TIERS[index], index };
+  }
+
+  function rankedNumber(value) {
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    if (typeof value === "string" && value.trim() !== "") {
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+    return null;
+  }
+
+  function rankedTime(value) {
+    const number = rankedNumber(value);
+    if (number !== null) {
+      if (number > 1e12) return number;
+      if (number > 1e9) return number * 1000;
+      return null;
+    }
+    if (typeof value === "string") {
+      const parsed = Date.parse(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  }
+
+  function rankedPick(source, keys) {
+    if (!source || typeof source !== "object") return undefined;
+    for (const key of keys) {
+      if (source[key] !== undefined && source[key] !== null) return source[key];
+    }
+    return undefined;
+  }
+
+  function rankedFormatNumber(value) {
+    return value.toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+  }
+
+  function rankedDurationText(milliseconds) {
+    const totalMinutes = Math.max(1, Math.ceil(milliseconds / 60000));
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    if (days > 0) return `${days} 天 ${hours} 小時`;
+    if (hours > 0) return `${hours} 小時 ${minutes} 分鐘`;
+    return `${minutes} 分鐘`;
+  }
+
+  function rankedRemainingText() {
+    if (!rankedSeasonTimes) return "";
+    const now = Date.now();
+    const { startAt, endAt } = rankedSeasonTimes;
+    if (startAt !== null && now < startAt) return `尚未開始，${rankedDurationText(startAt - now)}後開始`;
+    if (endAt !== null && now <= endAt) return `剩餘 ${rankedDurationText(endAt - now)}`;
+    if (endAt !== null) return "本季已結束，等待下一季開始";
+    return "";
+  }
+
+  function updateRankedCountdown() {
+    const remaining = rankedProfile?.querySelector("#ranked-season-remaining");
+    if (remaining) remaining.textContent = rankedRemainingText();
+  }
+
+  function renderRankedSeason(season) {
+    rankedSeasonTimes = null;
+    const startAt = rankedTime(season.startAt);
+    const endAt = rankedTime(season.endAt);
+    if (!season.seasonId && !season.seasonName && startAt === null && endAt === null) return null;
+    const box = document.createElement("p");
+    box.className = "ranked-season";
+    const title = document.createElement("strong");
+    title.textContent = season.seasonName || (season.seasonId ? `賽季 ${season.seasonId}` : "目前賽季");
+    box.append(title);
+    if (startAt !== null || endAt !== null) {
+      rankedSeasonTimes = { startAt, endAt };
+      const format = ms => new Date(ms).toLocaleString("zh-TW", { dateStyle: "medium", timeStyle: "short" });
+      box.append(document.createTextNode("："));
+      if (startAt !== null) {
+        const start = document.createElement("time");
+        start.dateTime = new Date(startAt).toISOString();
+        start.textContent = format(startAt);
+        box.append(start);
+      } else {
+        box.append(document.createTextNode("開始時間未提供"));
+      }
+      box.append(document.createTextNode(" – "));
+      if (endAt !== null) {
+        const end = document.createElement("time");
+        end.dateTime = new Date(endAt).toISOString();
+        end.textContent = format(endAt);
+        box.append(end);
+      } else {
+        box.append(document.createTextNode("結束時間未提供"));
+      }
+      const remaining = document.createElement("span");
+      remaining.id = "ranked-season-remaining";
+      remaining.textContent = rankedRemainingText();
+      box.append(document.createTextNode("（"), remaining, document.createTextNode("）"));
+    } else {
+      box.append(document.createTextNode("：賽季起訖時間尚未提供。"));
+    }
+    return box;
+  }
+
+  function renderRankedCard(profile) {
+    const tier = rankedTierInfo(profile.tier);
+    const card = document.createElement("div");
+    card.className = "ranked-card";
+    const badge = document.createElement("span");
+    badge.className = `ranked-badge tier-${tier.key}`;
+    badge.textContent = tier.label;
+    badge.setAttribute("aria-label", `目前段位：${tier.label}`);
+    const rating = document.createElement("div");
+    rating.className = "ranked-rating";
+    const ratingValue = document.createElement("strong");
+    ratingValue.textContent = rankedFormatNumber(profile.rating);
+    rating.append(document.createTextNode("積分 "), ratingValue);
+    const record = document.createElement("div");
+    record.className = "ranked-record";
+    const recordLine = document.createElement("div");
+    recordLine.textContent = `勝 ${rankedFormatNumber(profile.wins)} · 敗 ${rankedFormatNumber(profile.losses)}`;
+    const rateLine = document.createElement("div");
+    const total = profile.wins + profile.losses;
+    rateLine.textContent = total > 0 ? `勝率 ${Math.round((profile.wins / total) * 100)}%（共 ${rankedFormatNumber(total)} 場）` : "尚無排位對局紀錄";
+    record.append(recordLine, rateLine);
+    card.append(badge, rating, record);
+
+    const wrap = document.createElement("div");
+    wrap.className = "ranked-progress-wrap";
+    const nextRating = rankedNumber(profile.nextTierRating);
+    const nextTier = rankedTierInfo(profile.nextTier)
+      || (tier.index >= 0 && tier.index < RANKED_TIERS.length - 1 ? RANKED_TIERS[tier.index + 1] : null);
+    let progressText = "";
+    let percent = null;
+    if (nextRating === null) {
+      progressText = tier.index === RANKED_TIERS.length - 1
+        ? `已達最高段位「${tier.label}」。`
+        : "下一階門檻尚未提供，積分以官方伺服器結算為準。";
+      if (tier.index === RANKED_TIERS.length - 1) percent = 100;
+    } else if (profile.rating >= nextRating) {
+      progressText = `已達下一階門檻（${rankedFormatNumber(nextRating)} 分），段位將由官方伺服器結算更新。`;
+      percent = 100;
+    } else {
+      const floor = rankedNumber(profile.tierFloorRating);
+      percent = floor !== null && floor < nextRating
+        ? ((profile.rating - floor) / (nextRating - floor)) * 100
+        : (nextRating > 0 ? (profile.rating / nextRating) * 100 : 0);
+      percent = Math.min(100, Math.max(0, percent));
+      progressText = `距下一階${nextTier ? `「${nextTier.label}」` : ""}還差 ${rankedFormatNumber(nextRating - profile.rating)} 分（門檻 ${rankedFormatNumber(nextRating)} 分）`;
+    }
+    if (percent !== null) {
+      const label = document.createElement("label");
+      label.htmlFor = "ranked-progress";
+      label.textContent = progressText;
+      const progress = document.createElement("progress");
+      progress.id = "ranked-progress";
+      progress.className = "ranked-progress";
+      progress.max = 100;
+      progress.value = Math.round(percent);
+      progress.textContent = `${Math.round(percent)}%`;
+      wrap.append(label, progress);
+    } else {
+      const note = document.createElement("p");
+      note.className = "ranked-status";
+      note.textContent = progressText;
+      wrap.append(note);
+    }
+    card.append(wrap);
+    return card;
+  }
+
+  function renderRankedLeaderboard(items) {
+    rankedLeaderboard.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement("li");
+      empty.className = "announcement-empty";
+      empty.textContent = "本季尚無排位紀錄，完成官方伺服器排位對局後即可上榜。";
+      rankedLeaderboard.append(empty);
+      return;
+    }
+    items.slice(0, 20).forEach((item, index) => {
+      const row = document.createElement("li");
+      row.className = "ranking-row ranked-row";
+      const rankValue = rankedNumber(item?.rank);
+      const rank = document.createElement("span");
+      rank.className = "ranking-rank";
+      rank.textContent = `#${rankValue !== null && rankValue > 0 ? rankedFormatNumber(rankValue) : index + 1}`;
+      row.append(rank);
+      const avatarUrl = typeof item?.avatarUrl === "string" ? item.avatarUrl : "";
+      if (avatarUrl) {
+        try {
+          if (new URL(avatarUrl).protocol === "https:") {
+            const img = document.createElement("img");
+            img.src = avatarUrl;
+            img.alt = "";
+            img.loading = "lazy";
+            row.append(img);
+          }
+        } catch { /* 頭像網址無效時不顯示，不影響排行文字 */ }
+      }
+      const name = document.createElement("span");
+      name.className = "ranking-name";
+      name.textContent = String(item?.name ?? item?.displayName ?? "").trim() || "未命名玩家";
+      row.append(name);
+      const tier = rankedTierInfo(item?.tier);
+      if (tier) {
+        const badge = document.createElement("span");
+        badge.className = `ranked-badge ranked-badge-small tier-${tier.key}`;
+        badge.textContent = tier.label;
+        row.append(badge);
+      }
+      const rating = rankedNumber(item?.rating);
+      const wins = rankedNumber(item?.wins);
+      const losses = rankedNumber(item?.losses);
+      const stats = document.createElement("span");
+      stats.className = "ranking-stats";
+      stats.textContent = [
+        rating !== null ? `積分 ${rankedFormatNumber(rating)}` : "積分 —",
+        `勝 ${wins !== null ? rankedFormatNumber(wins) : "—"}`,
+        `敗 ${losses !== null ? rankedFormatNumber(losses) : "—"}`
+      ].join(" · ");
+      row.append(stats);
+      rankedLeaderboard.append(row);
+    });
+  }
+
+  async function loadRankedLeaderboard(workerUrl, seasonId, requestId) {
+    try {
+      const query = seasonId ? `?seasonId=${encodeURIComponent(seasonId)}` : "";
+      const response = await fetch(`${workerUrl}/api/ranked/leaderboard${query}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("ranked_leaderboard_load_failed");
+      const result = await response.json();
+      if (requestId !== rankedRequestId) return;
+      const seasonSource = rankedPick(result, ["season", "currentSeason"]) || {};
+      const boardSeason = {
+        seasonId: String(rankedPick(seasonSource, ["seasonId", "id"]) ?? rankedPick(result, ["seasonId"]) ?? seasonId ?? ""),
+        seasonName: String(rankedPick(seasonSource, ["name", "seasonName"]) ?? rankedPick(result, ["seasonName"]) ?? ""),
+        startAt: rankedPick(seasonSource, ["startAt", "startsAt", "start_at"]) ?? rankedPick(result, ["startAt", "startsAt", "start_at"]),
+        endAt: rankedPick(seasonSource, ["endAt", "endsAt", "end_at"]) ?? rankedPick(result, ["endAt", "endsAt", "end_at"])
+      };
+      if (!rankedSeasonTimes && (boardSeason.seasonId || boardSeason.startAt != null || boardSeason.endAt != null)) {
+        const seasonBox = renderRankedSeason(boardSeason);
+        const existingSeason = rankedProfile.querySelector(".ranked-season");
+        if (seasonBox && existingSeason) existingSeason.replaceWith(seasonBox);
+        else if (seasonBox) rankedProfile.prepend(seasonBox);
+        if (rankedSeasonTimes && !rankingDialog.hidden && !rankedCountdownTimer) {
+          rankedCountdownTimer = window.setInterval(updateRankedCountdown, 60000);
+        }
+      }
+      const items = Array.isArray(result)
+        ? result
+        : rankedPick(result, ["leaderboard", "entries", "players", "results", "top"]);
+      if (!Array.isArray(items)) throw new Error("ranked_leaderboard_invalid");
+      rankedLeaderboardStatus.textContent = "";
+      renderRankedLeaderboard(items);
+    } catch {
+      if (requestId !== rankedRequestId) return;
+      rankedLeaderboard.replaceChildren();
+      rankedLeaderboardStatus.textContent = "目前無法載入當季前 20 名排行，請稍後再試。";
+      rankedRetryButton.hidden = false;
+    }
+  }
+
+  async function loadRanked() {
+    if (!rankedStatus || !rankedProfile || !rankedLeaderboard) return;
+    const requestId = ++rankedRequestId;
+    const auth = window.SolovWarDiscord;
+    const workerUrl = auth?.getWorkerUrl();
+    const token = auth?.getToken();
+    window.clearInterval(rankedCountdownTimer);
+    rankedCountdownTimer = null;
+    rankedSeasonTimes = null;
+    rankedProfile.replaceChildren();
+    rankedLeaderboard.replaceChildren();
+    rankedLoginButton.hidden = true;
+    rankedRetryButton.hidden = true;
+    rankedStatus.textContent = "正在載入賽季排位…";
+    rankedLeaderboardStatus.textContent = "正在載入當季排行…";
+    if (!workerUrl) {
+      rankedStatus.textContent = "排位服務尚未設定，請稍後再試。";
+      rankedLeaderboardStatus.textContent = "當季排行暫時無法載入。";
+      rankedRetryButton.hidden = false;
+      return;
+    }
+
+    let seasonId = "";
+    try {
+      const response = await fetch(`${workerUrl}/api/ranked/profile`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: "no-store"
+      });
+      if (requestId !== rankedRequestId) return;
+      if (response.status === 401 || response.status === 403) {
+        rankedStatus.textContent = token
+          ? "Discord 登入已失效，請重新登入後查看你的段位、積分與勝敗紀錄。"
+          : "登入 Discord 後可查看你的段位徽章、積分與勝敗紀錄。";
+        rankedLoginButton.hidden = false;
+      } else if (!response.ok) {
+        throw new Error("ranked_profile_load_failed");
+      } else {
+        const result = await response.json();
+        if (requestId !== rankedRequestId) return;
+        if (!result || typeof result !== "object") throw new Error("ranked_profile_invalid");
+        const seasonSource = rankedPick(result, ["season", "currentSeason"]) || {};
+        const profileSource = rankedPick(result, ["profile", "player", "ranked"]) || {};
+        const season = {
+          seasonId: String(rankedPick(seasonSource, ["seasonId", "id"]) ?? rankedPick(result, ["seasonId"]) ?? ""),
+          seasonName: String(rankedPick(seasonSource, ["name", "seasonName"]) ?? rankedPick(result, ["seasonName"]) ?? ""),
+          startAt: rankedPick(seasonSource, ["startAt", "startsAt", "start_at"]) ?? rankedPick(result, ["startAt", "startsAt", "start_at"]),
+          endAt: rankedPick(seasonSource, ["endAt", "endsAt", "end_at"]) ?? rankedPick(result, ["endAt", "endsAt", "end_at"])
+        };
+        seasonId = season.seasonId;
+        const seasonBox = renderRankedSeason(season);
+        if (seasonBox) rankedProfile.append(seasonBox);
+        if (!token) {
+          /* 未登入時不顯示任何個人積分，避免把訪客預設值誤認為玩家成績。 */
+          rankedStatus.textContent = "登入 Discord 後可查看你的段位徽章、積分與勝敗紀錄。";
+          rankedLoginButton.hidden = false;
+        } else {
+          const profile = {
+            rating: rankedNumber(rankedPick(profileSource, ["rating"]) ?? rankedPick(result, ["rating"])),
+            tier: rankedPick(profileSource, ["tier"]) ?? rankedPick(result, ["tier"]),
+            nextTierRating: rankedPick(profileSource, ["nextTierRating", "nextTierThreshold"]) ?? rankedPick(result, ["nextTierRating", "nextTierThreshold"]),
+            nextTier: rankedPick(profileSource, ["nextTier"]) ?? rankedPick(result, ["nextTier"]),
+            tierFloorRating: rankedPick(profileSource, ["tierFloorRating", "floorRating", "currentTierRating"]) ?? rankedPick(result, ["tierFloorRating", "floorRating", "currentTierRating"]),
+            wins: rankedNumber(rankedPick(profileSource, ["wins"]) ?? rankedPick(result, ["wins"])),
+            losses: rankedNumber(rankedPick(profileSource, ["losses"]) ?? rankedPick(result, ["losses"]))
+          };
+          const valid = profile.rating !== null && profile.rating >= 0
+            && profile.wins !== null && profile.wins >= 0
+            && profile.losses !== null && profile.losses >= 0
+            && rankedTierInfo(profile.tier) !== null;
+          if (!valid) {
+            rankedStatus.textContent = "排位資料不完整，無法顯示段位與積分，請稍後再試。";
+            rankedRetryButton.hidden = false;
+          } else {
+            rankedProfile.append(renderRankedCard(profile));
+            rankedStatus.textContent = "賽季排位由官方伺服器結算，以下為你的目前段位。";
+          }
+        }
+      }
+    } catch {
+      if (requestId !== rankedRequestId) return;
+      rankedStatus.textContent = "目前無法連線至排位服務，請稍後再試。";
+      rankedRetryButton.hidden = false;
+    }
+
+    if (rankedSeasonTimes && !rankingDialog.hidden) {
+      rankedCountdownTimer = window.setInterval(updateRankedCountdown, 60000);
+    }
+    await loadRankedLeaderboard(workerUrl, seasonId, requestId);
+  }
+
   async function loadRanking() {
     const workerUrl = window.SolovWarDiscord?.getWorkerUrl();
     const token = window.SolovWarDiscord?.getToken();
@@ -357,6 +747,10 @@
   function closeRanking({ restoreFocus = true } = {}) {
     if (rankingDialog.hidden) return;
     rankingDialog.hidden = true;
+    rankingButton.setAttribute("aria-expanded", "false");
+    rankedRequestId += 1;
+    window.clearInterval(rankedCountdownTimer);
+    rankedCountdownTimer = null;
     if (restoreFocus) rankingButton.focus();
   }
 
@@ -489,13 +883,38 @@
   announcementClose.addEventListener("click", () => closeAnnouncements());
   rankingButton.addEventListener("click", () => {
     rankingDialog.hidden = false;
+    rankingButton.setAttribute("aria-expanded", "true");
     rankingClose.focus();
     loadRanking();
+    /* 排位獨立載入：任一邊失敗都不會清空另一邊已顯示的內容。 */
+    loadRanked();
   });
   rankingClose.addEventListener("click", () => closeRanking());
   rankingDialog.addEventListener("click", event => {
     if (event.target === rankingDialog) closeRanking();
   });
+  /* 對話框鍵盤可及性：Tab 焦點留在面板內循環，Esc 關閉與焦點還原沿用既有行為。 */
+  rankingDialog.addEventListener("keydown", event => {
+    if (event.key !== "Tab" || rankingDialog.hidden) return;
+    const focusable = Array.from(rankingDialog.querySelectorAll(
+      'button:not([hidden]):not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(element => element.getClientRects().length > 0);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  rankedLoginButton?.addEventListener("click", () => {
+    if (window.SolovWarDiscord?.login) window.SolovWarDiscord.login();
+    else rankedStatus.textContent = "Discord 登入服務尚未設定，請稍後再試。";
+  });
+  rankedRetryButton?.addEventListener("click", () => loadRanked());
   announcementDialog.addEventListener("click", event => {
     if (event.target === announcementDialog) closeAnnouncements();
   });
@@ -516,6 +935,7 @@
     updateStartAvailability();
     refreshCoinBalance();
     updateModeAccount();
+    if (!rankingDialog.hidden) loadRanked();
   });
   updateStartAvailability();
   refreshCoinBalance();

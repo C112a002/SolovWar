@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.json">
   <link rel="preload" as="image" href="./menu-assets/background.gif">
-  <link rel="stylesheet" href="./menu.css?v=mode-select-1">
+  <link rel="stylesheet" href="./menu.css?v=ranked-1">
   <style>
     /* 開屏動畫：全屏黑底覆蓋層，播完或點擊後淡出。內嵌樣式確保第一幀就蓋住主選單。 */
     #splash-screen{position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .45s ease;cursor:pointer}
@@ -108,7 +108,7 @@
     </section>
 
     <button class="announcement-button" id="announcement-open" type="button" aria-haspopup="dialog" aria-controls="announcement-dialog">公告</button>
-    <button class="ranking-button" id="ranking-open" type="button" aria-haspopup="dialog" aria-controls="ranking-dialog">排行／成就</button>
+    <button class="ranking-button" id="ranking-open" type="button" aria-haspopup="dialog" aria-controls="ranking-dialog" aria-expanded="false">排行／成就</button>
 
     <section class="mode-screen" id="mode-screen" hidden tabindex="-1" aria-labelledby="mode-title" aria-describedby="mode-subtitle">
       <div class="mode-shell">
@@ -265,6 +265,19 @@
       <section class="announcement-panel" role="dialog" aria-modal="true" aria-labelledby="ranking-title">
         <header class="announcement-header"><div><p class="announcement-eyebrow">LEADERBOARD &amp; ACHIEVEMENTS</p><h1 id="ranking-title">排行／成就</h1></div><button class="announcement-close" id="ranking-close" type="button" aria-label="關閉排行">×</button></header>
         <p class="announcement-loading" id="ranking-loading" role="status" aria-live="polite">正在載入…</p>
+        <section class="ranked-section" aria-labelledby="ranked-title">
+          <h2 class="ranking-subtitle" id="ranked-title">賽季排位</h2>
+          <p class="ranked-status" id="ranked-status" role="status" aria-live="polite">正在載入賽季排位…</p>
+          <div id="ranked-profile"></div>
+          <div class="ranked-actions">
+            <button class="ranked-action" id="ranked-login" type="button" hidden>使用 Discord 登入查看排位</button>
+            <button class="ranked-action" id="ranked-retry" type="button" hidden>重新載入排位</button>
+          </div>
+          <h3 class="ranked-subtitle">當季前 20 名</h3>
+          <p class="ranked-status" id="ranked-leaderboard-status" role="status" aria-live="polite"></p>
+          <ol class="ranking-list ranked-list" id="ranked-leaderboard"></ol>
+          <p class="ranked-note">排位積分與勝敗只由官方伺服器驗證結算；自訂伺服器與 P2P 對局不列入排位。段位依序為青銅、白銀、白金、黃金、鑽石、傳奇、不朽傳奇。</p>
+        </section>
         <h2 class="ranking-subtitle">排行（Discord 綁定）</h2>
         <ol class="ranking-list" id="ranking-list"></ol>
         <h2 class="ranking-subtitle">我的成就</h2>
@@ -276,6 +289,6 @@
   </main>
   <script src="./auth-config.js"></script>
   <script src="./discord-auth.js" defer></script>
-  <script src="./menu.js?v=ranking-1" defer></script>
+  <script src="./menu.js?v=ranked-1" defer></script>
 </body>
 </html>
